@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CppLab - Learn C++ by building</title>
+<style>
+:root{--bg:#111216;--bg2:#191B22;--ed:#101116;--bd:#30333C;--y:#FACC15;--p:#A78BFA;--tx:#E5E7EB;--mu:#9CA3AF}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+#app{display:flex;min-height:100vh}aside{width:230px;background:var(--bg2);border-right:1px solid var(--bd);padding:18px 12px;position:sticky;top:0;height:100vh;flex-shrink:0}
+.logo{font-weight:700;font-size:20px;padding:0 10px 16px}.logo b{color:var(--y)}
+aside a{display:block;padding:8px 12px;border-radius:6px;color:var(--mu);text-decoration:none;margin-bottom:2px;transition:.15s}
+aside a:hover{background:#22252e;color:var(--tx)}aside a.on{background:#22252e;color:var(--y)}
+main{flex:1;padding:28px;min-width:0;max-width:1300px}h1{margin:0 0 6px;font-size:26px}h2{font-size:18px;margin:0 0 10px}h3{margin:14px 0 6px;font-size:15px;color:var(--p)}
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:8px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.stat b{display:block;font-size:26px;color:var(--y)}
+.mu{color:var(--mu)}.bar0{height:8px;background:#262932;border-radius:4px;overflow:hidden}.bar0 i{display:block;height:100%;background:var(--y);transition:width .4s}
+.b{background:#22252e;color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:7px 13px;cursor:pointer;font:inherit;font-size:14px;text-decoration:none;display:inline-block}
+.b:hover{border-color:var(--mu)}.b.y{background:var(--y);color:#111;border-color:var(--y);font-weight:600}.b.p{background:var(--p);color:#111;border-color:var(--p);font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#262932;color:var(--p);margin:2px 4px 2px 0;display:inline-block}
+.lesson{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--bd)}.lock{opacity:.45}
+.two{display:grid;grid-template-columns:minmax(280px,5fr) 7fr;gap:16px;align-items:start}
+pre.code{background:var(--ed);border:1px solid var(--bd);border-radius:6px;padding:12px;overflow:auto;font:13px/1.5 ui-monospace,Consolas,monospace;color:#D1D5DB}
+.ws{background:var(--bg2);border:1px solid var(--bd);border-radius:8px;overflow:hidden}
+.tabs{display:flex;background:var(--bg);border-bottom:1px solid var(--bd);overflow:auto}.tab{padding:7px 14px;font-size:13px;color:var(--mu);cursor:pointer;border-right:1px solid var(--bd);white-space:nowrap}.tab.on{color:var(--y);background:var(--ed)}
+.ws .bar{display:flex;gap:6px;padding:8px;flex-wrap:wrap}.ed{height:340px;min-height:150px;resize:vertical;overflow:hidden;background:var(--ed);border-top:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+.io{display:grid;grid-template-columns:1fr 2fr}.in{background:var(--ed);color:var(--tx);border:0;border-right:1px solid var(--bd);padding:10px;font:13px ui-monospace,monospace;min-height:130px;resize:vertical}
+.out{margin:0;padding:10px;background:#0b0c10;font:13px/1.5 ui-monospace,monospace;min-height:130px;max-height:300px;overflow:auto;white-space:pre-wrap}.out.err{color:#FF626B}.out.ok{color:#53D8A0}
+input,select{background:var(--ed);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:8px 10px;font:inherit}input.w{width:100%}
+.msg{padding:10px 12px;border-radius:6px;margin-top:10px;border:1px solid var(--bd)}.msg.ok{border-color:#53D8A0;color:#53D8A0}.msg.no{border-color:var(--y);color:var(--y)}
+@media(max-width:860px){#app{flex-direction:column}aside{width:100%;height:auto;position:static;display:flex;flex-wrap:wrap;gap:4px;padding:10px}.logo{width:100%;padding:0 6px 6px}aside a{margin:0}.two,.io{grid-template-columns:1fr}main{padding:16px}.in{border-right:0;border-bottom:1px solid var(--bd)}}
+</style></head><body>
+<div id="app"><aside id="side"></aside><main id="main"><p style="color:#9CA3AF">Loading the code editor…</p></main></div>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+<script>
+/* ============ STATE (localStorage; swap save()/load for a backend like Supabase to add accounts) ============ */
+const $=(s,r=document)=>r.querySelector(s),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const S=JSON.parse(localStorage.getItem('cpplab')||'null')||{name:'',done:{},code:{},snips:[],act:[],proj:{},cfg:{url:'https://godbolt.org/api/compiler',compiler:'g142',args:'-std=c++17 -O1'}};
+const save=()=>localStorage.setItem('cpplab',JSON.stringify(S));
+const log=t=>{S.act.unshift({t,d:Date.now()});S.act=S.act.slice(0,8);save()};
+
+/* ============ CONTENT ============ */
+const MODS=['C++ Fundamentals','Logic and Loops','Functions','Working With Data','Classes and Objects','Pointers and Memory','Building C++ Projects','Graphics and Game Development'];
+const TOPICS=['variables, data types, cout, cin, operators, comments, main(), #include','if/else, comparisons, logical operators, switch, for/while/do-while, break/continue','functions, parameters, return values, void, scope','arrays, vectors, strings, random numbers, sorting, searching','classes, objects, public/private, constructors, members','addresses, pointers, &, *, references, nullptr, new/delete, stack vs heap','headers, source files, linking, debugging, compiler errors','raylib, windows, drawing, input, game loops, movement, collisions'];
+const INC='#include <iostream>\nusing namespace std;\n\nint main() {\n';
+const L=[
+{t:'Variables, cout and cin',why:'C++ is a language for telling the computer exactly what to do. Every program starts at main(), and #include pulls in ready-made tools like iostream (for input and output).',an:'A variable is a labeled box. The label is its name, the box type (int, double, string...) says what can go inside.',
+code:INC+'    int age = 20;          // make a box called age\n    cout << "Age: " << age << endl;\n    return 0;\n}',
+notes:['#include <iostream> gives you cout and cin.','int age = 20; creates an integer variable.','cout << prints. endl ends the line.','cin >> x; reads a value typed by the user into x.'],
+task:'Ask the user for their age with cin, then print exactly: You are 25 years old. (using whatever age was typed).',
+start:INC+'    int age;\n    // 1) print a question  2) read age with cin  3) print the result\n    return 0;\n}',stdin:'25',tests:[{in:'25',re:/You are 25 years old/},{in:'31',re:/You are 31 years old/}],need:/cin\s*>>/,
+hints:['You need cin >> age; before you print anything that uses age.','Build the sentence with cout << "You are " << age << " years old." << endl;','Check spelling and spaces inside the quotes.']},
+{t:'If statements and loops',why:'Programs make decisions with if/else and repeat work with loops.',an:'An if statement is a fork in the road: check a sign, then pick a path.',
+code:INC+'    int n = 5;\n    if (n > 0) cout << "positive" << endl;\n    else cout << "not positive" << endl;\n    for (int i = 1; i <= 3; i++) cout << i << endl;\n    return 0;\n}',
+notes:['if (condition) runs code only when the condition is true.','else covers everything else.','for (start; keep going while; step) repeats code.'],
+task:'Read a number. Print positive if it is above 0, negative if below 0, and zero otherwise.',start:INC+'    int n;\n    cin >> n;\n    // decide and print\n    return 0;\n}',stdin:'-3',
+tests:[{in:'5',re:/^positive/m},{in:'-3',re:/^negative/m},{in:'0',re:/^zero/m}],need:/if/,hints:['Use if, else if and else to cover three cases.','Compare with > 0 and < 0.','Print lowercase words exactly: positive, negative, zero.']},
+{t:'Functions',why:'A function packages code under a name so you can reuse it.',an:'A function is a recipe: ingredients in (parameters), dish out (return value).',
+code:'#include <iostream>\nusing namespace std;\n\nint square(int x) {\n    return x * x;\n}\n\nint main() {\n    cout << square(4) << endl;\n    return 0;\n}',
+notes:['int square(int x): returns an int, takes one int.','return sends the answer back.','square(4) calls the function.'],
+task:'Write a function add(a, b) that returns the sum. Read two numbers and print add(a, b).',start:'#include <iostream>\nusing namespace std;\n\n// write add() here\n\nint main() {\n    int a, b;\n    cin >> a >> b;\n    // print add(a, b)\n    return 0;\n}',stdin:'2 3',
+tests:[{in:'2 3',re:/^5/m},{in:'10 -4',re:/^6/m}],need:/add\s*\(/,hints:['Declare it above main: int add(int a, int b).','The body is just: return a + b;','Call it inside cout: cout << add(a, b) << endl;']},
+{t:'Vectors and algorithms',why:'A vector is a resizable list. Loops let you walk through it.',an:'A vector is a row of numbered lockers, starting at locker 0.',
+code:'#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    vector<int> v = {4, 8, 2};\n    v.push_back(9);\n    for (int x : v) cout << x << " ";\n    cout << endl;\n    return 0;\n}',
+notes:['#include <vector> is required.','push_back adds to the end.','for (int x : v) visits every item.'],
+task:'Read 5 numbers into a vector and print the largest one.',start:'#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    vector<int> v;\n    for (int i = 0; i < 5; i++) { int x; cin >> x; v.push_back(x); }\n    // find and print the largest\n    return 0;\n}',stdin:'3 9 2 7 4',
+tests:[{in:'3 9 2 7 4',re:/^9/m},{in:'-5 -2 -9 -1 -7',re:/^-1/m}],hints:['Start with best = v[0].','Loop through the vector; if x > best, update best.','Print best after the loop.']},
+{t:'Classes and objects',why:'A class bundles data and actions together into your own type.',an:'A class is a blueprint; objects are the houses built from it.',
+code:'#include <iostream>\nusing namespace std;\n\nclass Dog {\npublic:\n    string name;\n    Dog(string n) { name = n; }\n    void bark() { cout << name << " says woof" << endl; }\n};\n\nint main() {\n    Dog d("Rex");\n    d.bark();\n    return 0;\n}',
+notes:['public: means code outside can use it.','Dog(string n) is a constructor, it runs when an object is made.','d.bark() calls a member function.'],
+task:'Make a Player class with name and health (constructor sets them) and a show() function. Create Player "Hero" with 100 health and print: Hero Health: 100',start:'#include <iostream>\nusing namespace std;\n\n// class Player ...\n\nint main() {\n    // create a Player and call show()\n    return 0;\n}',stdin:'',
+tests:[{in:'',re:/Hero Health: 100/}],need:/class\s+Player/,hints:['Start with class Player { public: ... };  (note the semicolon).','Members: string name; int health;','show() prints name, then " Health: ", then health.']},
+{t:'Pointers and references',why:'Every variable lives at a memory address. A pointer stores an address; a reference is another name for the same variable.',an:'A pointer is a sticky note with a house address; following it (*) takes you to the house.',
+code:'#include <iostream>\nusing namespace std;\n\nvoid addOne(int &n) { n++; }\n\nint main() {\n    int x = 5;\n    int *p = &x;   // p holds x\'s address\n    *p = 7;        // change x through p\n    addOne(x);\n    cout << x << endl;  // 8\n    return 0;\n}',
+notes:['&x means "address of x".','*p follows the pointer to the value.','int &n makes the function change the original.'],
+task:'Finish swapValues using references so the program prints: 5 3',start:'#include <iostream>\nusing namespace std;\n\nvoid swapValues(int a, int b) {\n    int t = a; a = b; b = t;\n}\n\nint main() {\n    int a = 3, b = 5;\n    swapValues(a, b);\n    cout << a << " " << b << endl;\n    return 0;\n}',stdin:'',
+tests:[{in:'',re:/^5 3/m}],need:/&/,hints:['Right now the function changes copies, not the originals.','Put & in the parameters: int &a, int &b.']},
+{t:'Debugging and project structure',why:'Real projects split code into headers (.h, declarations) and sources (.cpp, definitions). The compiler turns each file into object code and the linker joins them. When it breaks, read the FIRST error message.',an:'Compiler errors are a proofreader pointing at the line where the sentence stopped making sense.',
+code:'// math_utils.h\nint add(int a, int b);\n\n// math_utils.cpp\n#include "math_utils.h"\nint add(int a, int b) { return a + b; }\n\n// main.cpp\n#include "math_utils.h"\n// compile: g++ main.cpp math_utils.cpp -o app',
+notes:['Headers declare, sources define.','Run multi-file builds locally with g++ or CMake.','The line number in the error is where to start looking.'],
+task:'This program is broken (there are several errors). Fix it so it prints: Hello, CppLab!',start:'#include <iostream>\nusing namespace std\n\nint main() {\n    cout << "Hello, CppLab!" << endl\n    retun 0;\n}',stdin:'',tests:[{in:'',re:/Hello, CppLab!/}],hints:['The first error is a missing semicolon after using namespace std.','There is another missing semicolon after endl.','"retun" is misspelled.']},
+{t:'Game loops and movement',why:'Games repeat a loop: read input, update the world, draw. Libraries like raylib handle the window and drawing; you write the logic. raylib needs a desktop build, so here you practice the logic as text, then try the raylib starter locally.',an:'A game loop is a flipbook: update the picture slightly, show it, repeat 60 times a second.',
+code:'// Run locally after installing raylib\n#include "raylib.h"\nint main() {\n    InitWindow(800, 450, "CppLab");\n    SetTargetFPS(60);\n    float x = 100;\n    while (!WindowShouldClose()) {\n        if (IsKeyDown(KEY_RIGHT)) x += 4;\n        BeginDrawing();\n        ClearBackground(BLACK);\n        DrawRectangle((int)x, 200, 40, 40, YELLOW);\n        EndDrawing();\n    }\n    CloseWindow();\n}',
+notes:['SetTargetFPS(60) caps the loop at 60 frames per second.','x += 4 moves the square every frame while the key is held.','Collision detection is comparing rectangles with CheckCollisionRecs.'],
+task:'Simulate a game loop: x starts at 0. Run 5 frames; each frame add speed 2 to x and print "frame i: x=..." . Finish by printing: final x=10',start:'#include <iostream>\nusing namespace std;\n\nint main() {\n    int x = 0, speed = 2;\n    // loop 5 frames\n    return 0;\n}',stdin:'',tests:[{in:'',re:/final x=10/},{in:'',re:/frame 5: x=10/}],hints:['Use for (int i = 1; i <= 5; i++).','Inside: x += speed; then print.','Print "final x=" << x after the loop.']}
+];
+L.forEach((l,i)=>l.id='l'+i);
+const PROJ=[
+['Calculator','Beginner',['cin','operators','if/switch'],['Read two numbers and an operator','Print the result','Handle divide by zero']],
+['Number Guessing Game','Beginner',['loops','if','rand()'],['Pick a secret number 1-100','Loop until the player guesses it','Say higher or lower']],
+['Random Number Generator','Beginner',['rand','functions'],['Generate N random numbers in a range','Print them','Report min and max']],
+['Text-Based Adventure','Beginner',['strings','if','loops'],['At least 3 rooms','Player types choices','A win and a lose ending']],
+['Basic Inventory System','Beginner',['vectors','strings'],['Add and remove items','List items','Prevent duplicates']],
+['Player Health System','Intermediate',['classes','functions'],['Player class with health','takeDamage() and heal()','Never go below 0 or above max']],
+['Basic Economy Simulator','Intermediate',['classes','vectors','loops'],['Track money over days','Random income and expenses','Report final balance']],
+['Stock Market Simulator','Intermediate',['vectors','rand','loops'],['Random start price','Random price changes','Store history and show % change']],
+['Text-Based RPG','Intermediate',['classes','loops','rand'],['Player and enemy classes','Turn-based combat','Win/lose conditions']],
+['Random Event Simulator','Intermediate',['rand','switch','vectors'],['Roll for events','Events change stats','Run 10 turns']],
+['Simple Banking Simulator','Intermediate',['classes','vectors'],['Account class','Deposit and withdraw','Reject overdrafts']],
+['Moving Square','Graphics',['raylib','game loop'],['Open a window','Draw a square','Move it with arrow keys']],
+['Basic Player Controller','Graphics',['raylib','input'],['Speed and boundaries','WASD and arrows','Stay inside the window']],
+['Dodge Game','Graphics',['raylib','collisions'],['Falling obstacles','Detect collisions','Score and game over']],
+['Simple Platformer','Graphics',['raylib','physics'],['Gravity','Jumping','Platforms to land on']],
+['Basic 2D Arcade Game','Graphics',['raylib','all of the above'],['Player, enemies, score','Restart on game over','Polish it your way']]
+].map((p,i)=>({id:'p'+i,t:p[0],lv:p[1],skills:p[2],obj:p[3],hint:'Break the objectives into small steps and test after each one. Start with the simplest version that prints something.'}));
+const RL='#include "raylib.h"\n// Graphics projects run locally: install raylib, then\n// g++ main.cpp -lraylib -o game\nint main() {\n    InitWindow(800, 450, "My Game");\n    SetTargetFPS(60);\n    while (!WindowShouldClose()) {\n        BeginDrawing();\n        ClearBackground(BLACK);\n        // TODO: draw and update here\n        EndDrawing();\n    }\n    CloseWindow();\n    return 0;\n}';
+const CH=[
+['Stock Market Simulator',3,'Medium',['Generate a random starting price','Randomly change the price each day','Track previous prices','Display the current price','Calculate percentage changes']],
+['Dice Statistics',1,'Easy',['Roll a die 100 times','Count each face','Print the counts']],
+['Grade Book',3,'Easy',['Store scores in a vector','Compute the average','Print the highest score']],
+['Pet Class',4,'Medium',['Create a Pet class','Hunger rises each turn','feed() lowers hunger','Show status for 5 turns']],
+['Bank Account',4,'Hard',['Account class with balance','Deposit/withdraw with validation','Keep a transaction history','Print a statement']],
+['Pointer Swap Lab',5,'Hard',['Swap two ints with pointers','Swap two ints with references','Print both results']],
+['Multiplication Table',1,'Easy',['Read N','Print the table for 1..10 with a loop']]
+];
+const GL=[
+['Variable','A named box that holds a value.','int score = 10;','Any time your program must remember something.'],
+['Function','A named, reusable block of code.','int add(int a,int b){return a+b;}','To avoid repeating code and to organize logic.'],
+['Class','A blueprint for your own type with data and actions.','class Dog { public: string name; };','Modeling things: players, accounts, enemies.'],
+['Object','One instance built from a class.','Dog d;','Whenever you need a specific thing from a blueprint.'],
+['Pointer','A variable that stores a memory address.','int *p = &x;','Dynamic memory, sharing objects, working with arrays.'],
+['Reference','Another name for an existing variable.','void f(int &n){ n++; }','Letting functions change the original without copying.'],
+['Array','Fixed-size list of same-type items.','int a[3] = {1,2,3};','When the size is known and never changes.'],
+['Vector','A resizable list from <vector>.','vector<int> v; v.push_back(4);','Most everyday lists.'],
+['Header','A .h file that declares things for other files.','#include "player.h"','Splitting a project across files.'],
+['Library','Ready-made code you reuse.','#include <algorithm>','Sorting, math, graphics (raylib), and more.'],
+['Compiler','Translates your C++ into a runnable program.','g++ main.cpp -o app','Every time you build a program.'],
+['Loop','Repeats code.','for(int i=0;i<3;i++){}','Processing lists, games, repeated tasks.'],
+['Operator','A symbol that does something: + - * / == && ||','a + b','Math, comparisons, conditions.'],
+['Memory','Where variables live: the stack (automatic) or heap (new/delete).','int *p = new int(5); delete p;','Understanding lifetime and leaks.'],
+['nullptr','A pointer that points to nothing.','int *p = nullptr;','Marking a pointer as empty/unset.'],
+['Constructor','Special function that sets up a new object.','Dog(string n){name=n;}','Giving objects valid starting values.']
+];
+const TPL={'Hello World':INC+'    cout << "Hello, world!" << endl;\n    return 0;\n}','Read input':INC+'    string name;\n    cout << "Name? ";\n    cin >> name;\n    cout << "Hi " << name << endl;\n    return 0;\n}','Random numbers':'#include <iostream>\n#include <cstdlib>\n#include <ctime>\nusing namespace std;\n\nint main() {\n    srand(time(0));\n    for (int i = 0; i < 5; i++) cout << rand() % 100 << endl;\n    return 0;\n}','Class example':'#include <iostream>\nusing namespace std;\n\nclass Player {\npublic:\n    int hp = 100;\n    void hit(int d) { hp -= d; }\n};\n\nint main() {\n    Player p;\n    p.hit(30);\n    cout << p.hp << endl;\n    return 0;\n}'};
+const BLANK=INC+'    \n    return 0;\n}';
+
+/* ============ COMPILER (real service: Godbolt Compiler Explorer API; change in Settings) ============ */
+let ctrl=null;
+const strip=s=>s.replace(/\x1b\[[0-9;]*m/g,'');
+const txt=a=>strip((a||[]).map(l=>l.text).join('\n'));
+async function compile(src,stdin){
+  ctrl=new AbortController();
+  const r=await fetch(`${S.cfg.url}/${S.cfg.compiler}/compile`,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json',Accept:'application/json'},
+    body:JSON.stringify({source:src,lang:'c++',options:{userArguments:S.cfg.args,executeParameters:{args:[],stdin:stdin||''},compilerOptions:{executorRequest:true},filters:{execute:true}}})});
+  if(!r.ok)throw new Error('Compiler service returned '+r.status);
+  const j=await r.json(),b=j.buildResult;
+  if(b&&b.code!==0)return{compileErr:txt(b.stderr)+txt(b.stdout)||'Build failed.'};
+  return{out:txt(j.stdout),err:txt(j.stderr),code:j.code};
+}
+
+/* ============ MONACO ============ */
+window.MonacoEnvironment={getWorkerUrl:()=>'data:text/javascript;charset=utf-8,'+encodeURIComponent("self.MonacoEnvironment={baseUrl:'https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/'};importScripts('https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/base/worker/workerMain.js');")};
+const CTRL='if else for while do switch case default break continue return goto try catch throw'.split(' ');
+const TYPES='int float double bool char void class struct auto long short unsigned signed string vector const static enum namespace public private protected new delete nullptr true false using template typename'.split(' ');
+const bootMonaco=()=>{
+  monaco.languages.setMonarchTokensProvider('cpp',{ctrl:CTRL,types:TYPES,tokenizer:{root:[
+    [/^\s*#\s*include/,{token:'preproc',next:'@inc'}],[/^\s*#\s*\w+/,'preproc'],
+    [/\/\/.*$/,'comment'],[/\/\*/,'comment','@cmt'],[/"([^"\\]|\\.)*"/,'string'],[/'([^'\\]|\\.)*'/,'string'],
+    [/\d+\.?\d*([eE][-+]?\d+)?[fFuUlL]*/,'num'],
+    [/[a-zA-Z_]\w*(?=\s*\()/,{cases:{'@ctrl':'ctrl','@types':'type','@default':'func'}}],
+    [/[a-zA-Z_]\w*/,{cases:{'@ctrl':'ctrl','@types':'type','@default':'ident'}}]],
+    inc:[[/\s+/,''],[/<[^>]*>|"[^"]*"/,{token:'preproc',next:'@pop'}],['','','@pop']],
+    cmt:[[/[^*]+/,'comment'],[/\*\//,'comment','@pop'],[/\*/,'comment']]}});
+  monaco.editor.defineTheme('cpplab',{base:'vs-dark',inherit:true,rules:[
+    {token:'preproc',foreground:'FACC15'},{token:'ctrl',foreground:'FF626B'},{token:'type',foreground:'FFA657'},{token:'string',foreground:'A5D6FF'},
+    {token:'num',foreground:'B7A1FF'},{token:'func',foreground:'53D8A0'},{token:'comment',foreground:'7F8795'},{token:'ident',foreground:'D1D5DB'},{token:'',foreground:'D1D5DB'}],
+    colors:{'editor.background':'#101116','editor.foreground':'#D1D5DB','editorLineNumber.foreground':'#5b6070','editor.lineHighlightBackground':'#16181f'}});
+  monaco.languages.registerCompletionItemProvider('cpp',{provideCompletionItems:(m,p)=>{const w=m.getWordUntilPosition(p),r={startLineNumber:p.lineNumber,endLineNumber:p.lineNumber,startColumn:w.startColumn,endColumn:w.endColumn};
+    const K=[...CTRL,...TYPES,'cout','cin','endl','vector','push_back','size','sort','rand','srand','main','include'].map(k=>({label:k,kind:monaco.languages.CompletionItemKind.Keyword,insertText:k,range:r}));
+    const SN=[['for loop','for (int i = 0; i < ${1:n}; i++) {\n\t$0\n}'],['main','int main() {\n\t$0\n\treturn 0;\n}'],['class','class ${1:Name} {\npublic:\n\t$0\n};']].map(s=>({label:s[0],kind:monaco.languages.CompletionItemKind.Snippet,insertText:s[1],insertTextRules:4,range:r}));
+    return{suggestions:[...K,...SN]}}});
+  route();
+};
+function useFallback(){
+  window.monaco={editor:{createModel:c=>({v:c,getValue(){return this.v},setValue(x){this.v=x;this.ta&&(this.ta.value=x)},onDidChangeContent(f){this.cb=f},dispose(){}}),
+  create:(el,o)=>{const ta=document.createElement('textarea');ta.spellcheck=false;ta.style.cssText='width:100%;height:100%;background:#101116;color:#D1D5DB;border:0;padding:10px;font:14px ui-monospace,monospace;resize:none;outline:0;tab-size:4';el.appendChild(ta);let m;
+  const bind=mm=>{m=mm;mm.ta=ta;ta.value=mm.v};bind(o.model);ta.oninput=()=>{m.v=ta.value;m.cb&&m.cb()};ta.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();document.execCommand('insertText',false,'    ')}};return{setModel:bind,dispose(){}}}}};
+  route();
+}
+if(typeof require==='undefined')setTimeout(useFallback);
+else{require.config({paths:{vs:'https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs'}});require(['vs/editor/editor.main'],bootMonaco,useFallback)}
+
+/* ============ WORKSPACE COMPONENT ============ */
+let live=[];
+const cleanup=()=>{live.forEach(x=>x.dispose&&x.dispose());live=[]};
+function ws(el,o){
+  const files=o.files.map(f=>({n:f.n,m:monaco.editor.createModel(f.c,'cpp')}));let a=0,hi=0;
+  el.className='ws';
+  el.innerHTML=`<div class="tabs"></div><div class="bar"><button class="b y" data-a=run>▶ Run</button><button class=b data-a=stop>■ Stop</button><button class=b data-a=reset>Reset</button><button class=b data-a=save>Save</button><button class=b data-a=clr>Clear output</button>${o.tests?'<button class="b p" data-a=check>Check Answer</button><button class=b data-a=hint>Hint</button>':''}${o.tpl?'<select data-a=tpl><option value="">Templates…</option>'+Object.keys(TPL).map(k=>`<option>${k}</option>`).join('')+'</select>':''}</div><div class=ed></div><div class=io><textarea class=in placeholder="Standard input (what cin reads)">${esc(o.stdin||'')}</textarea><pre class=out>Press Run to compile and execute your code on a real C++ compiler.</pre></div><div class=msgs style="padding:0 10px 10px"></div>`;
+  const ed=monaco.editor.create($('.ed',el),{model:files[0].m,theme:'cpplab',automaticLayout:true,minimap:{enabled:false},fontSize:14,tabSize:4,scrollBeyondLastLine:false,bracketPairColorization:{enabled:true},autoClosingBrackets:'always',formatOnType:true});
+  live.push(ed,...files.map(f=>f.m));
+  const out=$('.out',el),inp=$('.in',el),msg=$('.msgs',el);
+  const tabs=()=>{$('.tabs',el).innerHTML=files.map((f,i)=>`<span class="tab ${i==a?'on':''}" data-i=${i}>${esc(f.n)}</span>`).join('')+'<span class=tab data-i=new>＋ New tab</span>'};tabs();
+  $('.tabs',el).onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;
+    if(i==='new'){files.push({n:'file'+(files.length+1)+'.cpp',m:monaco.editor.createModel(BLANK,'cpp')});live.push(files.at(-1).m);a=files.length-1}else a=+i;ed.setModel(files[a].m);tabs()};
+  if(o.key)files[0].m.onDidChangeContent(()=>{S.code[o.key]=files[0].m.getValue();save()});
+  const show=(t,c)=>{out.textContent=t;out.className='out '+(c||'')};
+  const say=(t,c)=>{msg.innerHTML=t?`<div class="msg ${c}">${t}</div>`:''};
+  const fail=e=>show(e.name==='AbortError'?'Stopped.':'Could not reach the compiler service ('+e.message+').\nCheck your internet connection or change the service in Settings.','err');
+  async function run(){say('');show('Compiling…');try{const r=await compile(files[a].m.getValue(),inp.value);
+    if(r.compileErr)show('Compiler error:\n'+r.compileErr+'\nTip: fix the FIRST error first; the line number shows where the compiler got confused.','err');
+    else{show((r.out||'')+(r.err?'\n[stderr]\n'+r.err:'')+(r.out||r.err?'':'(no output)')+'\n\n[exited with code '+r.code+']',r.code===0?'ok':'err');log('Ran code')}}catch(e){fail(e)}}
+  async function check(){const src=files[0].m.getValue();if(o.need&&!o.need.test(src)){return say('Your program is missing something this exercise needs. '+o.hints[Math.min(hi++,o.hints.length-1)],'no')}
+    show('Checking against test cases…');
+    try{for(const t of o.tests){const r=await compile(src,t.in);if(r.compileErr){show('Compiler error:\n'+r.compileErr,'err');return say('It does not compile yet. Read the first error and the line it points to.','no')}
+      if(!t.re.test(r.out)){show(r.out||'(no output)');return say('Not quite. Test input <code>'+esc(t.in||'(none)')+'</code> did not give the expected result. Hint: '+esc(o.hints[Math.min(hi++,o.hints.length-1)]),'no')}}
+      show('All tests passed!','ok');say('✔ Correct! Exercise complete.','ok');o.onPass&&o.onPass()}catch(e){fail(e)}}
+  el.onclick=e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='SELECT')return;({run,check,
+    stop:()=>{ctrl&&ctrl.abort()},reset:()=>{files[a].m.setValue(o.files[a]?o.files[a].c:BLANK);say('')},clr:()=>show(''),
+    save:()=>{S.snips.unshift({n:files[a].n,c:files[a].m.getValue(),d:Date.now()});S.snips=S.snips.slice(0,30);save();say('Snippet saved.','ok')},
+    hint:()=>say('💡 '+esc(o.hints[Math.min(hi++,o.hints.length-1)]),'no')})[b.dataset.a]()};
+  const tp=$('[data-a=tpl]',el);if(tp)tp.onchange=()=>{if(TPL[tp.value])files[a].m.setValue(TPL[tp.value]);tp.value=''};
+}
+
+/* ============ VIEWS ============ */
+const NAV=[['dash','Dashboard'],['learn','Learn C++'],['play','Coding Playground'],['projects','Projects'],['build','Build Something'],['gloss','C++ Glossary'],['progress','Progress'],['settings','Settings']];
+const doneN=()=>L.filter(l=>S.done[l.id]).length,projN=()=>PROJ.filter(p=>S.proj[p.id]).length;
+const cur=()=>{const i=L.findIndex(l=>!S.done[l.id]);return i<0?L.length-1:i};
+const bar=p=>`<div class=bar0><i style="width:${p}%"></i></div>`;
+const unlocked=i=>i===0||S.done[L[i-1].id];
+const V={
+dash(){const n=doneN(),p=Math.round(n/L.length*100),c=L[cur()];return`<h1>Welcome${S.name?', '+esc(S.name):' to CppLab'} 👋</h1><p class=mu>Learn concepts. Write code. Break things. Fix them. Build something.</p>
+<div class=card><div class=row style="justify-content:space-between"><b>Overall progress</b><span class=mu>${p}%</span></div>${bar(p)}<p class=mu style="margin:12px 0 4px">Current module</p><h2>Module ${cur()+1}: ${MODS[cur()]}</h2>
+<div class=row><a class="b y" href="#lesson/${c.id}">${n?'Continue Learning':'Start Learning'}</a><a class=b href="#play">Open Coding Playground</a></div></div>
+<div class=grid><div class="card stat"><b>${n}</b>Lessons completed</div><div class="card stat"><b>${n}</b>Exercises completed</div><div class="card stat"><b>${projN()}</b>Projects completed</div></div>
+<div class=card><h2>Modules</h2>${L.map((l,i)=>`<div class=lesson><span>${S.done[l.id]?'✅':unlocked(i)?'▶️':'🔒'} ${i+1}. ${MODS[i]}</span>${unlocked(i)?`<a class=b href="#lesson/${l.id}">${S.done[l.id]?'Revisit':'Open'}</a>`:''}</div>`).join('')}</div>
+<div class=card><h2>Recent coding activity</h2>${S.act.length?S.act.map(a=>`<div class=mu>${new Date(a.d).toLocaleString()} - ${esc(a.t)}</div>`).join(''):'<span class=mu>Nothing yet. Run some code!</span>'}</div>`},
+learn(){return`<h1>Learn C++</h1><p class=mu>Eight modules. Each lesson unlocks when you pass the previous exercise.</p>`+L.map((l,i)=>`<div class="card ${unlocked(i)?'':'lock'}"><div class=row style="justify-content:space-between"><div><h2>Module ${i+1}: ${MODS[i]}</h2><span class=mu>${TOPICS[i]}</span><br><span class=tag>Lesson: ${l.t}</span></div>${unlocked(i)?`<a class="b ${S.done[l.id]?'':'y'}" href="#lesson/${l.id}">${S.done[l.id]?'Revisit':'Start'}</a>`:'🔒 Locked'}</div></div>`).join('')},
+lesson(id){const i=L.findIndex(l=>l.id===id),l=L[i];if(!l||!unlocked(i))return'<h1>Locked</h1><p>Finish the previous lesson first.</p><a class=b href="#learn">Back</a>';
+  return`<p class=mu><a href="#learn" style="color:var(--p)">← Learn</a> / Module ${i+1}</p><h1>${l.t}</h1><div class=two><div>
+<div class=card><h3>Concept</h3>${l.why}<h3>Analogy</h3>${l.an}<h3>Example</h3><pre class=code>${esc(l.code)}</pre><h3>Important lines</h3><ul>${l.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>
+<div class=card><h3>Your exercise</h3>${l.task}<p class=mu>Experiment freely: Run is not graded. Check Answer runs hidden test cases.</p><div id=nx></div></div></div><div id=w></div></div>`},
+play(){return`<h1>Coding Playground</h1><p class=mu>Compiled and executed by a real GCC compiler. Use tabs for multiple files (each tab runs on its own). Saved snippets appear below.</p><div id=w></div><div class=card style="margin-top:16px"><h2>Saved snippets</h2>${S.snips.length?S.snips.map((s,i)=>`<div class=lesson><span>${esc(s.n)} <span class=mu>${new Date(s.d).toLocaleString()}</span></span><a class=b href="#snip/${i}">Open</a></div>`).join(''):'<span class=mu>None yet.</span>'}</div>`},
+projects(){return`<h1>Projects</h1><p class=mu>Objectives, not solutions. Build them yourself.</p>`+['Beginner','Intermediate','Graphics'].map(lv=>`<h2 style="margin-top:20px">${lv}</h2><div class=grid>${PROJ.filter(p=>p.lv===lv).map(p=>`<a href="#project/${p.id}" style="text-decoration:none;color:inherit"><div class=card style="margin:0"><b>${S.proj[p.id]?'✅ ':''}${p.t}</b><br>${p.skills.map(s=>`<span class=tag>${s}</span>`).join('')}</div></a>`).join('')}</div>`).join('')},
+project(id){const p=PROJ.find(x=>x.id===id);return`<p class=mu><a href="#projects" style="color:var(--p)">← Projects</a></p><h1>${p.t}</h1><div class=two><div class=card><span class=tag>${p.lv}</span><h3>Skills required</h3>${p.skills.map(s=>`<span class=tag>${s}</span>`).join('')}<h3>Objectives</h3><ul>${p.obj.map(o=>`<li>${o}</li>`).join('')}</ul><details><summary style="cursor:pointer;color:var(--y)">Optional hint</summary><p>${p.hint}</p></details><p class=mu>Test it by running with different inputs in the stdin box.${p.lv==='Graphics'?' <b>Graphics projects need raylib installed locally</b>; a browser compiler cannot open a window.':''}</p><button class="b y" id=pd>${S.proj[p.id]?'Mark as not done':'Mark project complete'}</button></div><div id=w></div></div>`},
+build(){return`<h1>Build Something</h1><p class=mu>Challenges use only concepts you have already unlocked.</p><div class=row><select id=df><option>Any</option><option>Easy</option><option>Medium</option><option>Hard</option></select><button class="b y" id=gen>Generate challenge</button></div><div id=bc></div>`},
+gloss(){return`<h1>C++ Glossary</h1><input class=w id=q placeholder="Search terms (e.g. pointer, loop)…"><div id=gl style="margin-top:14px"></div>`},
+progress(){return`<h1>Progress</h1>`+L.map((l,i)=>`<div class=card><div class=row style="justify-content:space-between"><b>${MODS[i]}</b><span class=mu>${S.done[l.id]?'Complete':unlocked(i)?'In progress':'Locked'}</span></div>${bar(S.done[l.id]?100:0)}</div>`).join('')+`<div class=card><h2>Summary</h2>Lessons: ${doneN()}/${L.length} · Projects: ${projN()}/${PROJ.length} · Saved snippets: ${S.snips.length}</div>`},
+settings(){return`<h1>Settings</h1><div class=card><h3>Profile (stored in this browser)</h3><input class=w id=nm placeholder="Your name" value="${esc(S.name)}"><h3>Compiler service (Compiler Explorer API, no key needed)</h3><input class=w id=cu value="${esc(S.cfg.url)}"><br><br><div class=row><input id=cc value="${esc(S.cfg.compiler)}" placeholder="compiler id e.g. g142"><input id=ca value="${esc(S.cfg.args)}" placeholder="flags"></div><br><div class=row><button class="b y" id=ss>Save settings</button><button class=b id=rs>Reset all progress</button></div></div>`}
+};
+function mount(){
+  const h=location.hash.slice(1)||'dash',[r,arg]=h.split('/');
+  cleanup();$('#main').innerHTML=(V[r]||V.dash)(arg);
+  $('#side').innerHTML='<div class=logo>Cpp<b>Lab</b></div>'+NAV.map(([k,n])=>`<a href="#${k}" class="${(r===k||(r==='lesson'&&k==='learn')||(r==='project'&&k==='projects')||(r==='snip'&&k==='play'))?'on':''}">${n}</a>`).join('');
+  const w=$('#w');
+  if(r==='lesson'&&w){const i=L.findIndex(l=>l.id===arg),l=L[i];
+    ws(w,{key:'lesson_'+l.id,files:[{n:'main.cpp',c:S.code['lesson_'+l.id]||l.start}],stdin:l.stdin,tests:l.tests,need:l.need,hints:l.hints,
+      onPass(){S.done[l.id]=1;log('Completed: '+l.t);save();$('#nx').innerHTML=i<L.length-1?`<a class="b y" href="#lesson/${L[i+1].id}">Next lesson →</a>`:'<b>🎉 You finished the course!</b>'}});
+    if(S.done[l.id]&&i<L.length-1)$('#nx').innerHTML=`<a class=b href="#lesson/${L[i+1].id}">Next lesson →</a>`;}
+  if(r==='play')ws(w,{key:'play',tpl:1,files:[{n:'main.cpp',c:S.code.play||TPL['Hello World']}]});
+  if(r==='snip'){$('#main').innerHTML=V.play();ws($('#w'),{tpl:1,files:[{n:S.snips[arg].n,c:S.snips[arg].c}]})}
+  if(r==='project'){const p=PROJ.find(x=>x.id===arg);ws(w,{key:'proj_'+p.id,tpl:1,files:[{n:'main.cpp',c:S.code['proj_'+p.id]||(p.lv==='Graphics'?RL:INC+'    // '+p.obj.join('\n    // ')+'\n    return 0;\n}')}]});
+    $('#pd').onclick=()=>{S.proj[p.id]=S.proj[p.id]?0:1;log((S.proj[p.id]?'Completed project: ':'Reopened project: ')+p.t);save();mount()}}
+  if(r==='build')$('#gen').onclick=()=>{const d=$('#df').value,n=doneN()+1,pool=CH.filter(c=>c[1]<=Math.min(n+1,8)&&(d==='Any'||c[2]===d));
+    if(!pool.length)return $('#bc').innerHTML='<div class=card style="margin-top:14px">No challenges match yet. Complete more lessons or pick another difficulty.</div>';
+    const c=pool[Math.floor(Math.random()*pool.length)];
+    $('#bc').innerHTML=`<div class=card style="margin-top:14px"><h2>Challenge: ${c[0]}</h2><span class=tag>${c[2]}</span><span class=tag>Uses modules 1-${c[1]}</span><h3>Requirements</h3><ul>${c[3].map(x=>`<li>${x}</li>`).join('')}</ul></div><div id=w></div>`;
+    cleanup();ws($('#w'),{tpl:1,files:[{n:'main.cpp',c:INC+'    // '+c[3].join('\n    // ')+'\n    return 0;\n}'}]);log('Started challenge: '+c[0])};
+  if(r==='gloss'){const draw=q=>{$('#gl').innerHTML=GL.filter(g=>(g[0]+g[1]).toLowerCase().includes(q.toLowerCase())).map(g=>`<div class=card><h2>${g[0]}</h2>${g[1]}<pre class=code>${esc(g[2])}</pre><span class=mu>When used: ${g[3]}</span></div>`).join('')||'<p class=mu>No matches.</p>'};draw('');$('#q').oninput=e=>draw(e.target.value)}
+  if(r==='settings'){$('#ss').onclick=()=>{S.name=$('#nm').value;S.cfg={url:$('#cu').value.replace(/\/$/,''),compiler:$('#cc').value,args:$('#ca').value};save();alert('Saved')};
+    $('#rs').onclick=()=>{if(confirm('Delete all progress and code?')){localStorage.removeItem('cpplab');location.hash='dash';location.reload()}}}
+}
+const route=()=>{if(window.monaco)mount()};
+addEventListener('hashchange',route);
+/* ===== CPPLAB UPDATE 1: multiple lessons per module + Reset fix ===== */
+L.forEach((l,i)=>{if(l.m===undefined)l.m=i});
+function addLessons(m,list){list.forEach((x,n)=>{x.m=m;x.id='m'+m+'_'+n;L.push(x)});L.sort((a,b)=>a.m-b.m)}
+const curIdx=()=>{const i=L.findIndex(l=>!S.done[l.id]);return i<0?L.length-1:i};
+const modPct=m=>{const a=L.filter(l=>l.m===m);return a.length?Math.round(a.filter(l=>S.done[l.id]).length/a.length*100):0};
+const modOpen=m=>L.some(l=>l.m===m&&unlocked(L.indexOf(l)));
+const firstL=m=>L.find(l=>l.m===m&&!S.done[l.id])||L.find(l=>l.m===m);
+V.dash=()=>{const n=doneN(),p=Math.round(n/L.length*100),c=L[curIdx()];return`<h1>Welcome${S.name?', '+esc(S.name):' to CppLab'} 👋</h1><p class=mu>Learn concepts. Write code. Break things. Fix them. Build something.</p>
+<div class=card><div class=row style="justify-content:space-between"><b>Overall progress</b><span class=mu>${p}%</span></div>${bar(p)}<p class=mu style="margin:12px 0 4px">Current module</p><h2>Module ${c.m+1}: ${MODS[c.m]}</h2>
+<div class=row><a class="b y" href="#lesson/${c.id}">${n?'Continue Learning':'Start Learning'}</a><a class=b href="#play">Open Coding Playground</a></div></div>
+<div class=grid><div class="card stat"><b>${n}</b>Lessons completed</div><div class="card stat"><b>${n}</b>Exercises completed</div><div class="card stat"><b>${projN()}</b>Projects completed</div></div>
+<div class=card><h2>Modules</h2>${MODS.map((nm,m)=>`<div class=lesson><span>${modPct(m)===100?'✅':modOpen(m)?'▶️':'🔒'} ${m+1}. ${nm} <span class=mu>${modPct(m)}%</span></span>${modOpen(m)?`<a class=b href="#lesson/${firstL(m).id}">${modPct(m)===100?'Revisit':'Open'}</a>`:''}</div>`).join('')}</div>
+<div class=card><h2>Recent coding activity</h2>${S.act.length?S.act.map(a=>`<div class=mu>${new Date(a.d).toLocaleString()} - ${esc(a.t)}</div>`).join(''):'<span class=mu>Nothing yet. Run some code!</span>'}</div>`};
+V.learn=()=>`<h1>Learn C++</h1><p class=mu>Eight modules. Each lesson unlocks when you pass the previous exercise.</p>`+MODS.map((nm,m)=>`<div class=card><h2>Module ${m+1}: ${nm}</h2><span class=mu>${TOPICS[m]}</span>${L.filter(l=>l.m===m).map(l=>{const i=L.indexOf(l);return`<div class="lesson ${unlocked(i)?'':'lock'}"><span>${S.done[l.id]?'✅':unlocked(i)?'▶️':'🔒'} ${l.t}</span>${unlocked(i)?`<a class="b ${S.done[l.id]?'':'y'}" href="#lesson/${l.id}">${S.done[l.id]?'Revisit':'Start'}</a>`:''}</div>`}).join('')}</div>`).join('');
+V.progress=()=>`<h1>Progress</h1>`+MODS.map((nm,m)=>`<div class=card><div class=row style="justify-content:space-between"><b>${nm}</b><span class=mu>${modPct(m)}%</span></div>${bar(modPct(m))}</div>`).join('')+`<div class=card><h2>Summary</h2>Lessons: ${doneN()}/${L.length} · Projects: ${projN()}/${PROJ.length} · Saved snippets: ${S.snips.length}</div>`;
+{const o=V.lesson;V.lesson=id=>{const l=L.find(x=>x.id===id);return o(id).replace(/\/ Module \d+/,l?'/ Module '+(l.m+1):'')}}
+{const o=ws;ws=function(el,op){o(el,op);const m=/^lesson_(.+)$/.exec(op.key||''),l=m&&L.find(x=>x.id===m[1]);if(l)op.files[0].c=l.start}}
+/* ===== END UPDATE 1 ===== */ 
+</script></body></html>
