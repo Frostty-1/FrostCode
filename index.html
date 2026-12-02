@@ -408,4 +408,14 @@ V.sessions=()=>`<h1>Session History</h1>`+stats(true);
  <div class=card><h2>Concept mastery</h2><p class=mu>Based on completed lessons, not page visits.</p>${MODS.map((nm,m)=>{const p=modPct(m);return`<div class=lesson><span>${esc(nm)}</span><b style="color:${p===100?'#53D8A0':p?'var(--y)':'var(--mu)'}">${p===100?'Learned':p?'Practicing':'Not started'}</b></div>`}).join('')}</div>`+stats(false)}}
 })();
 /* ===== END UPDATE 2 ===== */
+/* ===== UPDATE 3: stdin (cin) help in every workspace ===== */
+{const o=ws;ws=function(el,op){o(el,op);
+ const inp=el.querySelector('.in'),io=el.querySelector('.io');if(!inp||!io)return;
+ const tip='💡 Input: your program can’t pause and ask you to type. Put everything cin will read in the box on the left (one value per line, in the order it reads them), then press Run.';
+ inp.placeholder='Type ALL the input your program needs here BEFORE pressing Run';
+ const n=document.createElement('div');n.className='mu';n.style.cssText='padding:6px 10px;font-size:13px';n.textContent=tip;io.before(n);
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.dataset.a!=='run')return;
+  const empty=!inp.value.trim();n.style.color=empty?'var(--y)':'';
+  n.textContent=empty?'⚠ The input box is empty. If your program uses cin or getline, type the values it needs in the box on the left, then press Run again.':tip},true)}}
+/* ===== END UPDATE 3 ===== */
 </script></body></html>
