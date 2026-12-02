@@ -252,14 +252,15 @@ function mount(){
     if(!pool.length)return $('#bc').innerHTML='<div class=card style="margin-top:14px">No challenges match yet. Complete more lessons or pick another difficulty.</div>';
     const c=pool[Math.floor(Math.random()*pool.length)];
     $('#bc').innerHTML=`<div class=card style="margin-top:14px"><h2>Challenge: ${c[0]}</h2><span class=tag>${c[2]}</span><span class=tag>Uses modules 1-${c[1]}</span><h3>Requirements</h3><ul>${c[3].map(x=>`<li>${x}</li>`).join('')}</ul></div><div id=w></div>`;
-    cleanup();ws($('#w'),{tpl:1,files:[{n:'main.cpp',c:INC+'    // '+c[3].join('\n    // ')+'\n    return 0;\n}'}]);log('Started challenge: '+c[0])};
+    cleanup();ws($('#w'),{tpl:1,files:[{n:'main.cpp',c:INC+'    // '+c[3].join('\n    // ')+'\n    return 0;\n}'}]});log('Started challenge: '+c[0])};
   if(r==='gloss'){const draw=q=>{$('#gl').innerHTML=GL.filter(g=>(g[0]+g[1]).toLowerCase().includes(q.toLowerCase())).map(g=>`<div class=card><h2>${g[0]}</h2>${g[1]}<pre class=code>${esc(g[2])}</pre><span class=mu>When used: ${g[3]}</span></div>`).join('')||'<p class=mu>No matches.</p>'};draw('');$('#q').oninput=e=>draw(e.target.value)}
   if(r==='settings'){$('#ss').onclick=()=>{S.name=$('#nm').value;S.cfg={url:$('#cu').value.replace(/\/$/,''),compiler:$('#cc').value,args:$('#ca').value};save();alert('Saved')};
     $('#rs').onclick=()=>{if(confirm('Delete all progress and code?')){localStorage.removeItem('cpplab');location.hash='dash';location.reload()}}}
 }
 const route=()=>{if(window.monaco)mount()};
 addEventListener('hashchange',route);
-/* ===== CPPLAB UPDATE 1: multiple lessons per module + Reset fix ===== */
+
+/* ===== UPDATE 1: multiple lessons per module + Reset fix ===== */
 L.forEach((l,i)=>{if(l.m===undefined)l.m=i});
 function addLessons(m,list){list.forEach((x,n)=>{x.m=m;x.id='m'+m+'_'+n;L.push(x)});L.sort((a,b)=>a.m-b.m)}
 const curIdx=()=>{const i=L.findIndex(l=>!S.done[l.id]);return i<0?L.length-1:i};
@@ -276,5 +277,5 @@ V.learn=()=>`<h1>Learn C++</h1><p class=mu>Eight modules. Each lesson unlocks wh
 V.progress=()=>`<h1>Progress</h1>`+MODS.map((nm,m)=>`<div class=card><div class=row style="justify-content:space-between"><b>${nm}</b><span class=mu>${modPct(m)}%</span></div>${bar(modPct(m))}</div>`).join('')+`<div class=card><h2>Summary</h2>Lessons: ${doneN()}/${L.length} · Projects: ${projN()}/${PROJ.length} · Saved snippets: ${S.snips.length}</div>`;
 {const o=V.lesson;V.lesson=id=>{const l=L.find(x=>x.id===id);return o(id).replace(/\/ Module \d+/,l?'/ Module '+(l.m+1):'')}}
 {const o=ws;ws=function(el,op){o(el,op);const m=/^lesson_(.+)$/.exec(op.key||''),l=m&&L.find(x=>x.id===m[1]);if(l)op.files[0].c=l.start}}
-/* ===== END UPDATE 1 ===== */ 
+/* ===== END UPDATE 1 ===== */
 </script></body></html>
