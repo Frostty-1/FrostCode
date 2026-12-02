@@ -278,4 +278,134 @@ V.progress=()=>`<h1>Progress</h1>`+MODS.map((nm,m)=>`<div class=card><div class=
 {const o=V.lesson;V.lesson=id=>{const l=L.find(x=>x.id===id);return o(id).replace(/\/ Module \d+/,l?'/ Module '+(l.m+1):'')}}
 {const o=ws;ws=function(el,op){o(el,op);const m=/^lesson_(.+)$/.exec(op.key||''),l=m&&L.find(x=>x.id===m[1]);if(l)op.files[0].c=l.start}}
 /* ===== END UPDATE 1 ===== */
+/* ===== UPDATE 2: CppLab+ (modules 9-14, challenges, projects, Understanding Code, notebook, session timer, stats) ===== */
+(()=>{
+const KS='cpplab.sessions',KN='cpplab.notebook',ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},sv=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const fmt=ms=>{ms=Math.floor(ms/1e3);return[ms/3600|0,ms/60%60|0,ms%60].map(n=>String(n).padStart(2,'0')).join(':')},dy=t=>new Date(t).toLocaleDateString('en-CA');
+const qa=s=>esc(s).replace(/"/g,'&quot;');
+document.head.insertAdjacentHTML('beforeend','<style>#tm{margin-top:16px;border:1px solid var(--y);border-radius:8px;padding:10px;font-size:13px}#tm b{color:var(--y);font:600 20px ui-monospace,monospace;display:block}#tm .b{padding:3px 8px;font-size:12px;margin:4px 4px 0 0}.wk{display:flex;gap:6px;align-items:flex-end;height:90px}.wk i{flex:1;background:var(--y);min-height:2px;border-radius:3px 3px 0 0}table.x{width:100%;border-collapse:collapse}table.x td{padding:4px 8px;border-top:1px solid var(--bd);vertical-align:top}textarea.w{width:100%;min-height:120px;background:var(--ed);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:8px;font:13px ui-monospace,monospace}</style>');
+
+/* ---- Session timer: ONE store, timestamps only (setInterval just repaints) ---- */
+let cs='Dashboard';
+const T={d:()=>ld(KS,{a:null,h:[],g:30}),el:a=>a?a.acc+(a.run?Date.now()-a.since:0):0,
+ fl(a){if(a.run){const t=Date.now()-a.since;a.acc+=t;a.segs[a.sec]=(a.segs[a.sec]||0)+t;a.since=Date.now()}},
+ act(f){const d=T.d();f(d);sv(KS,d);T.ui()},
+ start(){T.act(d=>{if(!d.a)d.a={id:Date.now(),st:Date.now(),acc:0,since:Date.now(),run:true,sec:cs,segs:{}}})},
+ pause(){T.act(d=>{if(d.a&&d.a.run){T.fl(d.a);d.a.run=false}})},
+ resume(){T.act(d=>{if(d.a&&!d.a.run){d.a.run=true;d.a.since=Date.now()}})},
+ end(){T.act(d=>{if(d.a){T.fl(d.a);d.h.push({id:d.a.id,st:d.a.st,ms:d.a.acc,segs:d.a.segs});d.a=null}})},
+ sec(n){cs=n;const d=T.d();if(d.a){T.fl(d.a);d.a.sec=n;sv(KS,d)}},
+ all(){const d=T.d();return d.a?[...d.h,{st:d.a.st,ms:T.el(d.a),segs:d.a.segs}]:d.h},
+ ui(){const e=$('#tm');if(!e)return;const d=T.d(),a=d.a,td=T.all().filter(s=>dy(s.st)==dy(Date.now())).reduce((x,s)=>x+s.ms,0),left=d.g*6e4-td;
+  e.innerHTML=`<span class=mu>Coding session ${a?(a.run?'(running)':'(paused)'):''}</span><b id=tt>${fmt(T.el(a))}</b>`+(!a?'<button class="b y" data-t=start>Start</button>':(a.run?'<button class=b data-t=pause>Pause</button>':'<button class="b y" data-t=resume>Resume</button>')+'<button class=b data-t=end>End</button>')+`<div class=mu style="margin-top:6px">${left>0?fmt(left)+' to daily goal':'Daily goal reached ✓'}</div><a href="#sessions" style="color:var(--p)">Session history</a>`}};
+setInterval(()=>{const e=$('#tt');if(e)e.textContent=fmt(T.el(T.d().a))},500);
+addEventListener('storage',()=>T.ui());
+
+/* ---- Navigation + mount wrapper ---- */
+NAV.splice(6,0,['challenges','Code Challenges'],['understand','Understanding Code'],['notebook','My Notebook'],['sessions','Session History']);
+{const om=mount;mount=function(){om();const[r,arg]=(location.hash.slice(1)||'dash').split('/'),l=r==='lesson'&&L.find(x=>x.id===arg);
+ T.sec(l?'Module '+(l.m+1):(NAV.find(n=>n[0]===r)||['','Dashboard'])[1]);$('#side').insertAdjacentHTML('beforeend','<div id=tm></div>');T.ui();
+ if(r==='challenge'&&$('#w')){const c=CH2.find(x=>x[0]===arg);ws($('#w'),{key:'ch_'+c[0],files:[{n:'main.cpp',c:S.code['ch_'+c[0]]||INC+'    // '+c[3]+'\n    return 0;\n}'}],tests:c[5].map(t=>({in:t[0],re:t[1] instanceof RegExp?t[1]:rx(t[1])})),hints:[c[4],'Test your own inputs in the stdin box and compare with the requirements.'],
+  onPass(){S.done['c_'+c[0]]=1;log('Solved challenge: '+c[1]);save()}})}
+ if(r==='notebook')drawNB('');
+}}
+document.addEventListener('click',e=>{const d=e.target.dataset||{};
+ if(['start','pause','resume','end'].includes(d.t)){T[d.t]();if(/^#(sessions|progress)/.test(location.hash))mount()}
+ if(d.uc!==undefined){const c=$('#uc').value;$('#uco').innerHTML=c.trim()?explain(c):'<p class=mu>Paste some code first.</p>'}
+ if(d.nb)nbAct(d.nb,d.id)});
+document.addEventListener('change',e=>{if(e.target.id==='gl2'){T.act(d=>d.g=Math.max(1,+e.target.value||30));mount()}});
+
+/* ---- Modules 9-14 (appended to the existing lesson system) ---- */
+MODS.push('Advanced Functions','The Standard Library','File Handling','Beyond the Basics: OOP','Debugging and Better Code','Algorithms and Problem Solving');
+TOPICS.push('overloading, default parameters, by value/reference, const, recursion, lambdas','vector, algorithm, cmath, string, random, iterators, sorting and searching','fstream, ifstream, ofstream, checking open, saving/loading data','inheritance, virtual functions, polymorphism, encapsulation, composition, destructors','compiler/runtime/logic errors, print debugging, testing, readability','linear/binary search, bubble/selection sort, Big O, nested loops');
+const ex=(h,b)=>'#include <iostream>\nusing namespace std;\n\n'+h+'int main() {\n'+b+'    return 0;\n}';
+addLessons(8,[{t:'Overloading, references and recursion',why:'Overloading lets functions share a name if their parameters differ. Default parameters fill in missing arguments. Pass by value copies; pass by reference (int &n) changes the original; const string &s avoids a copy and forbids changes. Recursion is a function calling itself with a base case to stop. A lambda is a small unnamed function: auto f = [](int x){ return x*2; };',an:'Recursion is standing between two mirrors: it needs a point where the reflections stop.',
+ code:ex('int area(int s){return s*s;}\nint area(int w,int h){return w*h;}\nvoid down(int n){ if(n==0) return; cout<<n<<endl; down(n-1); }\n\n','    down(3);\n    cout << area(4) << " " << area(2,3) << endl;\n'),notes:['Two area() functions: the compiler picks by argument count.','down() stops at the base case n==0.','Each call gets its own n.'],
+ task:'Read n. Write a recursive countdown(n) printing n..1 one per line, then print Liftoff!. Also write overloaded area(int) (square) and area(int,int) (rectangle) and print "area: " + area(4) on one line and "area: " + area(2,3) on the next.',
+ start:ex('// overloaded area() and recursive countdown() go here\n\n','    int n; cin >> n;\n    // countdown, Liftoff!, then the two area lines\n'),stdin:'3',tests:[{in:'3',re:/3\s+2\s+1\s+Liftoff!/},{in:'5',re:/5\s+4\s+3\s+2\s+1\s+Liftoff!/},{in:'3',re:/area: 16/},{in:'3',re:/area: 6/}],need:/countdown\s*\(/,
+ hints:['countdown: if (n == 0) return; print n; countdown(n - 1);','Two functions named area, one with one parameter and one with two.','Print exactly: area: 16 and area: 6 (each on its own line).']}]);
+addLessons(9,[{t:'Sorting, searching and random',why:'The standard library gives you tested tools: <vector>, <algorithm> (sort, find, min_element, max_element), <cmath>, <string>, <random>/<cstdlib>. Iterators like v.begin() and v.end() mark the range an algorithm works on.',an:'The standard library is a well-stocked toolbox: learn what is in it before building your own hammer.',
+ code:'#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> v = {40, 90, 10};\n    sort(v.begin(), v.end(), greater<int>());\n    for (int x : v) cout << x << " ";\n}',notes:['sort(begin, end) sorts the range.','greater<int>() makes it descending.','max_element returns an iterator; use *it for the value.'],
+ task:'Read 5 scores. Print a leaderboard, highest first, formatted as "1. 90", "2. 80", and so on, one per line.',start:'#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> v(5);\n    for (int &x : v) cin >> x;\n    // sort and print the leaderboard\n    return 0;\n}',stdin:'50 90 70 20 80',
+ tests:[{in:'50 90 70 20 80',re:/1\. 90\s+2\. 80\s+3\. 70\s+4\. 50\s+5\. 20/},{in:'1 2 3 4 5',re:/1\. 5\s+2\. 4\s+3\. 3\s+4\. 2\s+5\. 1/}],hints:['sort(v.begin(), v.end(), greater<int>());','Loop with an index i and print i+1, ". ", v[i].']}]);
+addLessons(10,[{t:'Saving and loading with fstream',why:'ofstream writes to a file, ifstream reads from one, and you must check is_open() or the stream state. IMPORTANT: a browser compiler service runs your program in a throwaway sandbox, so files are NOT kept between runs and file access may even be blocked. Practice by writing then reading back inside ONE run; for real persistence, compile locally with g++.',an:'A file is a notebook on a shelf: ofstream writes in it, ifstream reads from it, and you always check the notebook actually opened.',
+ code:'#include <iostream>\n#include <fstream>\n#include <string>\nusing namespace std;\n\nint main() {\n    ofstream out("save.txt");\n    out << "Hero 100" << endl;\n    out.close();\n    ifstream in("save.txt");\n    string name; int hp;\n    if (!in) { cout << "open failed"; return 1; }\n    in >> name >> hp;\n    cout << name << " " << hp << endl;\n}',notes:['if (!in) checks the open succeeded.','Writing then reading in one run works even when files do not persist.','Use ios::app to append.'],
+ task:'Write "Hero 100" to save.txt with ofstream, read it back with ifstream, and print: Loaded: Hero 100. If the compiler service blocks files, you will see an error: that is a service limit, not a mistake in your code; test locally instead.',
+ start:'#include <iostream>\n#include <fstream>\n#include <string>\nusing namespace std;\n\nint main() {\n    // write, close, read back, print\n    return 0;\n}',stdin:'',tests:[{in:'',re:/Loaded: Hero 100/}],need:/ofstream[\s\S]*ifstream/,hints:['ofstream out("save.txt"); out << "Hero 100";','Close or scope the writer, then ifstream in("save.txt"); in >> name >> hp;','Print "Loaded: " << name << " " << hp.']}]);
+addLessons(11,[{t:'Inheritance and polymorphism',why:'A derived class inherits from a base class. A virtual function lets a base-class pointer call the derived version (polymorphism). Mark overrides with override. Encapsulation keeps data private; composition means one class contains another. Constructors set objects up; destructors clean up.',an:'A base class is a job description; derived classes are people who do the job their own way.',
+ code:'#include <iostream>\nusing namespace std;\n\nclass Animal {\npublic:\n    virtual void speak() { cout << "..." << endl; }\n    virtual ~Animal() {}\n};\nclass Dog : public Animal {\npublic:\n    void speak() override { cout << "Woof" << endl; }\n};\n\nint main() {\n    Animal *a = new Dog();\n    a->speak();   // Woof\n    delete a;\n}',notes:['virtual enables overriding.','override asks the compiler to check.','Base destructors should be virtual.'],
+ task:'Create base class Character with virtual attack(). Warrior prints "Warrior hits for 10", Mage prints "Mage casts for 15". In main, call attack() on both through Character pointers.',start:'#include <iostream>\nusing namespace std;\n\n// Character, Warrior, Mage\n\nint main() {\n    // create both and call attack()\n    return 0;\n}',stdin:'',
+ tests:[{in:'',re:/Warrior hits for 10/},{in:'',re:/Mage casts for 15/}],need:/virtual[\s\S]*:\s*public/,hints:['class Warrior : public Character { public: void attack() override {...} };','Character *c = new Warrior(); c->attack();','Use exactly the output text given.']}]);
+addLessons(12,[{t:'Find and fix the bugs',why:'Compiler errors stop the build (read the FIRST one). Runtime errors crash the program. Logic errors run but give wrong answers, so test with several inputs and add temporary cout lines to see variable values. Clear names and small functions make bugs easier to spot.',an:'Debugging is detective work: reproduce, narrow it down, form a theory, test it.',
+ code:'int a = 7, b = 2;\ncout << a / b;          // 3  (integer division!)\ncout << (double)a / b;  // 3.5',notes:['int / int throws away the remainder.','Print values to check your assumptions.','Fix one error at a time.'],
+ task:'This calculator has a syntax error AND a logic error. Fix it so input "7 2" prints 3.5.',start:'#include <iostream>\nusing namespace std;\n\nint main() {\n    int a, b;\n    cin >> a >> b\n    cout << a / b << endl;\n    return 0;\n}',stdin:'7 2',tests:[{in:'7 2',re:/^3\.5/m},{in:'9 3',re:/^3/m}],hints:['Line 6 is missing a semicolon.','Integer division drops the .5: use double.']}]);
+addLessons(13,[{t:'Search and sort by hand',why:'An algorithm is a step-by-step method. Linear search checks every item (O(n)). Binary search halves a sorted list each step (O(log n)). Bubble sort swaps neighbours and uses nested loops (O(n²)). Big O describes how work grows as input grows.',an:'Linear search is checking every door in a hallway; binary search is opening the middle door and ruling out half the hallway.',
+ code:'for (int i = 0; i < n; i++)\n  for (int j = 0; j + 1 < n - i; j++)\n    if (v[j] > v[j+1]) swap(v[j], v[j+1]);',notes:['Outer loop = passes; inner loop = comparisons.','swap() exchanges two values.','After pass k, the k largest are in place.'],
+ task:'Read 5 numbers and sort them ascending using your OWN bubble sort (nested for loops, no std::sort). Print them separated by spaces.',start:'#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    vector<int> v(5);\n    for (int &x : v) cin >> x;\n    // bubble sort, then print\n    return 0;\n}',stdin:'5 2 9 1 7',tests:[{in:'5 2 9 1 7',re:/1 2 5 7 9/},{in:'3 3 1 2 0',re:/0 1 2 3 3/}],need:/for[\s\S]*for/,hints:['Compare v[j] and v[j+1]; swap if out of order.','Inner loop: j < 4 - i.']}]);
+
+/* ---- Projects: spec list (existing projects untouched) ---- */
+const SK={Beginner:['variables','loops','functions'],Intermediate:['classes','vectors','file I/O'],Advanced:['inheritance','polymorphism','algorithms']};
+[['Beginner','Password generator'],['Beginner','Unit converter'],['Beginner','Quiz application'],['Beginner','Dice simulator'],['Beginner','Simple calendar'],['Beginner','Text-based calculator'],['Intermediate','File-based notes application (needs a local compiler to keep files)'],['Intermediate','Student grade management system'],['Intermediate','Trading market simulator'],['Intermediate','Turn-based combat simulator'],['Intermediate','Employee management system'],['Intermediate','Advanced inventory management'],['Advanced','Command-line banking application'],['Advanced','Text-based operating system simulator'],['Advanced','Multi-class RPG'],['Advanced','Stock market simulation'],['Advanced','Data analysis application'],['Advanced','Console-based management game']]
+.forEach((p,i)=>PROJ.push({id:'q'+i,t:p[1],lv:p[0],skills:SK[p[0]],obj:['List the features you need','Build and test one feature at a time','Add a menu loop and input validation'],hint:'Start with the smallest version that prints something, then grow it. Write each feature as its own function.'}));
+V.projects=()=>`<h1>Projects</h1><p class=mu>Objectives, not solutions. Build them yourself. Graphics projects need a local setup.</p>`+['Beginner','Intermediate','Advanced','Graphics'].map(lv=>`<h2 style="margin-top:20px">${lv}</h2><div class=grid>${PROJ.filter(p=>p.lv===lv).map(p=>`<a href="#project/${p.id}" style="text-decoration:none;color:inherit"><div class=card style="margin:0"><b>${S.proj[p.id]?'✅ ':''}${p.t}</b><br>${p.skills.map(s=>`<span class=tag>${s}</span>`).join('')}</div></a>`).join('')}</div>`).join('');
+
+/* ---- Code Challenges (graded by real test cases through your compiler) ---- */
+const rx=s=>new RegExp('^\\s*'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')+'\\s*$');
+const CH2=[['rev','Reverse a string','Easy','Read one word and print it reversed.','Loop from the last index down to 0.',[['hello','olleh'],['a','a'],['abc123','321cba']]],
+['max','Largest number','Easy','Read n, then n integers. Print the largest.','Start with the first value as your best.',[['3\n4 9 2','9'],['2\n-5 -1','-1'],['1\n7','7']]],
+['prime','Prime checker','Medium','Read n. Print yes if n is prime, otherwise no.','1 is not prime. Test divisors up to sqrt(n).',[['7','yes'],['1','no'],['15','no'],['2','yes']]],
+['pw','Random password generator','Medium','Read n. Print a random password of exactly n letters/digits and nothing else.','Use srand(time(0)) and rand() % size to pick from a string of allowed characters.',[['8',/^\s*[A-Za-z0-9]{8}\s*$/],['16',/^\s*[A-Za-z0-9]{16}\s*$/]]],
+['sort','Sort players by score','Medium','Read n then n scores. Print them highest to lowest, separated by spaces.','sort(v.begin(), v.end(), greater<int>());',[['3\n5 10 7','10 7 5'],['1\n3','3']]],
+['inv','Player inventory','Medium','Read n, then n lines of "item quantity". Print the total quantity.','Read name and qty with cin >> name >> qty and keep a running total.',[['2\nsword 1\npotion 5','6'],['1\nbow 3','3']]],
+['stock','Stock price tracker','Hard','Read n prices. Print up if the last price is higher than the first, down if lower, flat if equal.','Store prices in a vector and compare front() and back().',[['3\n10 12 15','up'],['2\n20 10','down'],['2\n5 5','flat']]]];
+V.challenges=()=>`<h1>Code Challenges</h1><p class=mu>Small problems, no lesson text. Your program is run against real test inputs on the compiler; matching output is what counts.</p>`+CH2.map(c=>`<div class=card><div class=row style="justify-content:space-between"><div><b>${S.done['c_'+c[0]]?'✅ ':''}${c[1]}</b> <span class=tag>${c[2]}</span><br><span class=mu>${c[3]}</span></div><a class="b y" href="#challenge/${c[0]}">${S.done['c_'+c[0]]?'Revisit':'Solve'}</a></div></div>`).join('');
+V.challenge=id=>{const c=CH2.find(x=>x[0]===id);return c?`<p class=mu><a href="#challenges" style="color:var(--p)">← Challenges</a></p><h1>${c[1]}</h1><div class=two><div class=card><span class=tag>${c[2]}</span><span class=tag>${S.done['c_'+c[0]]?'Completed':'Not completed'}</span><h3>Problem</h3>${c[3]}<h3>Test cases</h3>${c[5].length} hidden-style tests (inputs are run automatically by Check Answer).<p class=mu>Failed? The feedback shows which input went wrong. Use Hint for a nudge.</p></div><div id=w></div></div>`:V.challenges()};
+
+/* ---- Understanding Code (built-in static explainer, not AI, not a compiler) ---- */
+function explain(code){const rows=[],KW=/^(if|for|while|switch|else|return|do)\b/;
+ code.split('\n').forEach((ln,i)=>{const t=ln.trim();if(!t)return;const n=[];let m;
+  if(/^#include/.test(t))n.push('Includes a header: '+t.slice(8).trim());
+  if(/^using namespace std/.test(t))n.push('Lets you write cout instead of std::cout');
+  if(m=t.match(/^(class|struct)\s+(\w+)/))n.push(`Declares ${m[1]} "${m[2]}"`+(/:\s*public/.test(t)?' (inherits from another class)':''));
+  else if(!KW.test(t)&&(m=t.match(/^(?:[\w:<>&*~]+\s+)+(\w+)\s*\([^;]*\)\s*(?:const|override)?\s*\{?\s*$/)))n.push(`Function: ${m[1]}`);
+  else if(m=t.match(/^(?:const\s+)?(int|double|float|char|bool|string|auto|long|vector<[^>]+>)\s+(\w+)/))n.push(`Variable "${m[2]}" of type ${m[1]}`);
+  if(/^for\s*\(/.test(t))n.push('for loop: start; keep-going condition; step');
+  if(/^while\s*\(/.test(t))n.push('while loop: repeats while the condition is true');
+  if(/^(if|else if)\s*\(/.test(t))n.push('Conditional: runs the block only if true');
+  if(/cout/.test(t))n.push('Prints output (<< sends values to cout)');if(/cin/.test(t))n.push('Reads input (>> stores into a variable)');
+  if(/\breturn\b/.test(t))n.push('Returns a value / exits the function');if(/%/.test(t))n.push('% is the remainder operator');if(/\+\+|--/.test(t))n.push('++/-- adds or subtracts 1');
+  if(/\bnew\b/.test(t))n.push('Allocates memory on the heap: remember delete');if(/\bvirtual\b/.test(t))n.push('virtual: can be overridden by derived classes');
+  if(/\bif\s*\([^=!<>]*[^=!<>]=[^=][^)]*\)/.test(t))n.push('⚠ "=" inside if assigns; did you mean "=="?');
+  if(!/[;{}):,]$/.test(t)&&!/^(#|\/\/|\/\*|\*|else$|do$)/.test(t))n.push('⚠ Possibly missing a semicolon');
+  rows.push(`<tr><td class=mu>${i+1}</td><td><code>${esc(t)}</code></td><td>${n.join('; ')||'<span class=mu>(no built-in note)</span>'}</td></tr>`)});
+ const o=(code.match(/\{/g)||[]).length,c=(code.match(/\}/g)||[]).length;
+ return`<table class=x>${rows.join('')}</table>`+(o!==c?`<p style="color:#FF626B">⚠ Unbalanced braces: ${o} "{" vs ${c} "}"</p>`:'')+'<p class=mu>Pattern-based notes for common syntax only. It does not compile your code; use Run for real compiler errors.</p>'}
+V.understand=()=>`<h1>Understanding Code</h1><p class=mu>Paste C++ and get a line-by-line breakdown of variables, functions, classes, loops and likely mistakes.</p><textarea class=w id=uc spellcheck=false placeholder="Paste C++ here"></textarea><br><br><button class="b y" data-uc>Explain</button><div id=uco style="margin-top:14px"></div>`;
+
+/* ---- My Notebook (own storage key, separate from lesson progress) ---- */
+V.notebook=()=>{const nb=ld(KN,[]);return`<h1>My Notebook</h1><p class=mu>Snippets and notes, stored in this browser only.</p><div class=card><input class=w id=nt placeholder="Title"><br><br><input class=w id=nc placeholder="Category (e.g. Loops)" list=cats><datalist id=cats>${[...new Set(nb.map(x=>x.c))].map(c=>`<option value="${qa(c)}">`).join('')}</datalist><br><br><textarea class=w id=ncode spellcheck=false placeholder="Code"></textarea><br><br><textarea class=w id=nn style="min-height:60px" placeholder="Notes"></textarea><input type=hidden id=nid><br><button class="b y" data-nb=save>Save entry</button></div><input class=w id=nq placeholder="Search notebook…"><div id=nl style="margin-top:14px"></div>`};
+function drawNB(q){const nb=ld(KN,[]).filter(n=>(n.t+n.c+n.code+n.n).toLowerCase().includes(q.toLowerCase())),g={};nb.forEach(n=>(g[n.c]=g[n.c]||[]).push(n));
+ $('#nl').innerHTML=Object.keys(g).sort().map(c=>`<h3>${esc(c)}</h3>`+g[c].map(n=>`<div class=card><b>${esc(n.t)}</b><pre class=code>${esc(n.code)}</pre><p>${esc(n.n)}</p><button class=b data-nb=open data-id="${n.id}">Open in playground</button> <button class=b data-nb=edit data-id="${n.id}">Edit</button> <button class=b data-nb=del data-id="${n.id}">Delete</button></div>`).join('')).join('')||'<p class=mu>No entries.</p>';
+ $('#nq').oninput=e=>drawNB(e.target.value)}
+function nbAct(a,id){const nb=ld(KN,[]),n=nb.find(x=>String(x.id)===id);
+ if(a==='save'){const i=$('#nid').value||String(Date.now()),o={id:i,t:$('#nt').value||'Untitled',c:$('#nc').value||'General',code:$('#ncode').value,n:$('#nn').value};sv(KN,[...nb.filter(x=>String(x.id)!==i),o]);mount()}
+ if(a==='del'&&confirm('Delete this entry?')){sv(KN,nb.filter(x=>String(x.id)!==id));drawNB($('#nq').value)}
+ if(a==='edit'&&n){$('#nt').value=n.t;$('#nc').value=n.c;$('#ncode').value=n.code;$('#nn').value=n.n;$('#nid').value=n.id;scrollTo(0,0)}
+ if(a==='open'&&n){S.code.play=n.code;save();location.hash='#play'}}
+
+/* ---- Stats (same session data as the timer) + Progress additions ---- */
+function stats(full){const all=T.all(),tot=all.reduce((x,s)=>x+s.ms,0),g=T.d().g,secs={},ds=new Set(all.map(s=>dy(s.st))),byDay={};
+ all.forEach(s=>{byDay[dy(s.st)]=(byDay[dy(s.st)]||0)+s.ms;Object.entries(s.segs||{}).forEach(([k,v])=>secs[k]=(secs[k]||0)+v)});
+ const wk=[...Array(7)].map((_,i)=>{const t=Date.now()-(6-i)*864e5;return{d:dy(t),ms:byDay[dy(t)]||0}}),mx=Math.max(1,...wk.map(w=>w.ms)),top=Object.entries(secs).sort((a,b)=>b[1]-a[1])[0],today=wk[6].ms;
+ let st=0,t=Date.now();if(!ds.has(dy(t)))t-=864e5;while(ds.has(dy(t))){st++;t-=864e5}
+ return`<div class=card><h2>Coding time</h2><div class=row>Daily goal (minutes): <input id=gl2 type=number min=1 value="${g}" style="width:90px"></div><p>Today ${fmt(today)} of ${fmt(g*6e4)} (${Math.min(100,Math.round(today/(g*6e4)*100))}%) · Remaining ${fmt(Math.max(0,g*6e4-today))}</p>${bar(Math.min(100,today/(g*6e4)*100))}
+ <p>Total ${fmt(tot)} · Last 7 days ${fmt(wk.reduce((x,w)=>x+w.ms,0))} · Sessions ${all.length} · Average ${fmt(all.length?tot/all.length:0)} · Most-used section ${top?esc(top[0]):'n/a'} · Streak ${st} day(s)</p>
+ <div class=wk>${wk.map(w=>`<i title="${w.d}: ${fmt(w.ms)}" style="height:${w.ms/mx*100}%"></i>`).join('')}</div><div class=wk style="height:auto;margin-top:2px">${wk.map(w=>`<span class=mu style="flex:1;text-align:center;font-size:11px">${w.d.slice(5)}</span>`).join('')}</div></div>`
+ +(full?`<div class=card><h2>History</h2>${all.length?`<table class=x>${[...all].reverse().map(s=>`<tr><td>${dy(s.st)}</td><td>${new Date(s.st).toLocaleTimeString()}</td><td>${fmt(s.ms)}</td><td>${esc(Object.keys(s.segs||{}).join(', ')||'-')}</td><td class=mu>day total ${fmt(byDay[dy(s.st)])}</td></tr>`).join('')}</table>`:'<p class=mu>No sessions yet. Press Start in the sidebar timer.</p>'}</div>`:'')}
+V.sessions=()=>`<h1>Session History</h1>`+stats(true);
+{const op=V.progress;V.progress=()=>{const cd=CH2.filter(c=>S.done['c_'+c[0]]).length;
+ return op()+`<div class=card><h2>More progress</h2>Modules completed: ${MODS.filter((_,m)=>modPct(m)===100).length}/${MODS.length} · Lessons ${doneN()}/${L.length} · Projects ${projN()}/${PROJ.length} · Code challenges ${cd}/${CH2.length}<br>Overall: ${Math.round((doneN()+projN()+cd)/(L.length+PROJ.length+CH2.length)*100)}%<br><span class=mu>Recently practiced: ${[...new Set(S.act.map(a=>a.t))].slice(0,3).map(esc).join(' · ')||'nothing yet'}</span></div>
+ <div class=card><h2>Concept mastery</h2><p class=mu>Based on completed lessons, not page visits.</p>${MODS.map((nm,m)=>{const p=modPct(m);return`<div class=lesson><span>${esc(nm)}</span><b style="color:${p===100?'#53D8A0':p?'var(--y)':'var(--mu)'}">${p===100?'Learned':p?'Practicing':'Not started'}</b></div>`}).join('')}</div>`+stats(false)}}
+})();
+/* ===== END UPDATE 2 ===== */
 </script></body></html>
