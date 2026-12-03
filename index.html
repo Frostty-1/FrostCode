@@ -839,4 +839,100 @@ $('#pc').onclick=()=>{if(n($('#pa').value)===p.answer){m('✔ Correct!','ok');pa
 $('#ph').onclick=()=>m('💡 '+esc(p.hints[Math.min(hi++,p.hints.length-1)]),'no')}
 else{const op={key:'prac_'+p.id,files:[{n:'main.cpp',c:S.code['prac_'+p.id]||p.start}],stdin:p.stdin,tests:p.tests,need:p.need,hints:p.hints,onPass:pass};ws(w,op);op.files[0].c=p.start}}}}
 /* ===== END UPDATE 2 ===== */
+/* ===== UPDATE 3 (Stage 2): Analytics, Daily Challenge, Debugging Lab ===== */
+const dk=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const TP9=['Variables','Functions','Loops','Arrays','Pointers','Classes','Inheritance','Memory management','Algorithms'];
+const LT={l0:'Variables',l1:'Loops',l2:'Functions',l3:'Arrays',l4:'Classes',l5:'Pointers',l6:'Variables',l7:'Loops'};
+const SECT={8:'Arrays',9:'Functions',10:'Inheritance',11:'Memory management',12:'Algorithms',13:'Variables',14:'Loops',15:'Classes',16:'Algorithms',17:'Arrays'};
+const DS='#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n',DE='\n    return 0;\n}';
+const HD='#include <iostream>\nusing namespace std;\n\n';
+const lk=(h,t)=>`<a href="#${h}" style="color:var(--y)">${t}</a>`;
+const DC=[
+{t:'FizzBuzz',lv:'Easy',topic:'Loops',info:'Print the numbers 1 to 15, one per line. For multiples of 3 print Fizz, for multiples of 5 print Buzz, for multiples of both print FizzBuzz.',start:DS+'    // loop from 1 to 15'+DE,tests:[T(/^1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\s*$/)],hints:['Check "divisible by both" FIRST.','n % 3 == 0 means n is a multiple of 3.']},
+{t:'Prime or not',lv:'Medium',topic:'Algorithms',info:'Read an integer n. Print prime or not prime. (1 is not prime.)',start:DS+'    int n;\n    cin >> n;\n    // test divisors'+DE,stdin:'7',tests:[T(/^prime$/m,'7'),T(/^not prime$/m,'9'),T(/^not prime$/m,'1')],hints:['Numbers below 2 are not prime.','Try every i from 2 while i * i <= n.']},
+{t:'Fibonacci',lv:'Hard',topic:'Algorithms',info:'Read n and print the nth Fibonacci number, where F1 = 1, F2 = 1, F3 = 2, ...',start:DS+'    int n;\n    cin >> n;\n    // build the sequence'+DE,stdin:'10',tests:[T(/^55/m,'10'),T(/^1\s*$/m,'1'),T(/^6765/m,'20')],hints:['Keep two variables: previous and current.','Repeat n - 1 times: next = prev + cur.']},
+{t:'Count vowels',lv:'Easy',topic:'Loops',info:'Read one word and print how many vowels (a, e, i, o, u) it has.',start:DS+'    string w;\n    cin >> w;\n    // count vowels'+DE,stdin:'education',tests:[T(/^5/m,'education'),T(/^0/m,'sky')],hints:['Loop with for (char c : w).','Compare c to each vowel with ||.']},
+{t:'Palindrome',lv:'Medium',topic:'Algorithms',info:'Read one word. Print yes if it reads the same backwards, otherwise print no.',start:DS+'    string w;\n    cin >> w;\n    // compare front and back'+DE,stdin:'level',tests:[T(/^yes$/m,'level'),T(/^no$/m,'hello'),T(/^yes$/m,'a')],hints:['Compare w[i] with w[w.size() - 1 - i].','You only need to check half the word.']},
+{t:'Balanced brackets',lv:'Hard',topic:'Algorithms',info:'Read a string made of ( and ). Print balanced or unbalanced.',start:DS+'    string s;\n    cin >> s;\n    // track how many brackets are open'+DE,stdin:'(())',tests:[T(/^balanced$/m,'(())'),T(/^unbalanced$/m,'(()'),T(/^unbalanced$/m,')(')],hints:['Keep a counter: +1 for (, -1 for ).','It must never go below 0 and must end at 0.']},
+{t:'Reverse a word',lv:'Easy',topic:'Arrays',info:'Read a word and print it reversed.',start:DS+'    string w;\n    cin >> w;\n    // print from the last letter to the first'+DE,stdin:'hello',tests:[T(/^olleh$/m,'hello'),T(/^cba$/m,'abc')],hints:['Loop i from w.size() - 1 down to 0.','Use int for i so it can reach 0 safely.']},
+{t:'Smallest and largest',lv:'Medium',topic:'Arrays',info:'Read 5 integers. Print the smallest and the largest on one line, like: 1 9',start:DS+'    int a[5];\n    for (int i = 0; i < 5; i++) cin >> a[i];\n    // find min and max'+DE,stdin:'4 9 1 7 3',tests:[T(/^1 9$/m,'4 9 1 7 3'),T(/^-5 8$/m,'-5 2 8 0 3')],hints:['Start min and max at a[0].','Update them inside a loop.']}
+];
+const dayNo=k=>Math.round(Date.parse(k+'T00:00:00Z')/864e5),dcFor=k=>DC[dayNo(k)%DC.length];
+const BT=['Syntax','Logic','Calculation','Function','Pointer','Memory'];
+const BUGS=[
+{id:'b1',t:'The missing pieces',type:'Syntax',lv:'Easy',topic:'Variables',info:'The compiler rejects this program.',start:HD+'int main() {\n    int lives = 3\n    cout << "Lives: " << lives << endl;\n    retrun 0;\n}',tests:[T(/Lives: 3/)],hints:['Read the FIRST error: which line does it point to?','One semicolon is missing and one word is misspelled.']},
+{id:'b2',t:'Between 10 and 20',type:'Logic',lv:'Easy',topic:'Variables',info:'It should print inside only when n is between 10 and 20.',start:HD+'int main() {\n    int n;\n    cin >> n;\n    if (n > 10 || n < 20) cout << "inside" << endl;\n    else cout << "outside" << endl;\n    return 0;\n}',stdin:'5',tests:[T(/^outside/m,'5'),T(/^inside/m,'15'),T(/^outside/m,'25')],hints:['Try 5 by hand: is 5 > 10? is 5 < 20?','Both conditions must be true at the same time.']},
+{id:'b3',t:'Celsius to Fahrenheit',type:'Calculation',lv:'Medium',topic:'Variables',info:'100 C should give 212 F, but it does not.',start:HD+'int main() {\n    int c;\n    cin >> c;\n    double f = c * (9 / 5) + 32;\n    cout << f << endl;\n    return 0;\n}',stdin:'100',tests:[T(/^212/m,'100'),T(/^32/m,'0')],hints:['What is 9 / 5 when both are ints?','Make one of them a double: 9.0 / 5']},
+{id:'b4',t:'The silent function',type:'Function',lv:'Medium',topic:'Functions',info:'add(2, 3) should print 5.',start:HD+'int add(int a, int b) {\n    a + b;\n}\nint main() {\n    cout << add(2, 3) << endl;\n    return 0;\n}',tests:[T(/^5/m)],hints:['The function computes a value but never sends it back.','Use return.']},
+{id:'b5',t:'Swap that does nothing',type:'Pointer',lv:'Medium',topic:'Pointers',info:'After swapping, it should print 2 1.',start:HD+'void swapVals(int* a, int* b) {\n    int* t = a;\n    a = b;\n    b = t;\n}\nint main() {\n    int x = 1, y = 2;\n    swapVals(&x, &y);\n    cout << x << " " << y << endl;\n    return 0;\n}',tests:[T(/^2 1/m)],hints:['This swaps the pointers, not the numbers they point to.','Use *a and *b to reach the values.']},
+{id:'b6',t:'Pointer to nowhere',type:'Memory',lv:'Hard',topic:'Memory management',info:'The program crashes. It should print 5.',start:HD+'int main() {\n    int* p;\n    *p = 5;\n    cout << *p << endl;\n    return 0;\n}',tests:[T(/^5/m)],hints:['p was never given memory to point at.','Use new int(5), and delete it when you are done.']},
+{id:'b7',t:'One step too far',type:'Memory',lv:'Hard',topic:'Arrays',info:'It should print the LAST item, 15.',start:'#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    vector<int> v = {4, 8, 15};\n    int last = v[v.size()];\n    cout << last << endl;\n    return 0;\n}',tests:[T(/^15/m)],hints:['Valid indexes are 0 to size() - 1.','Use v[v.size() - 1] or v.back().']},
+{id:'b8',t:'The bonus that vanished',type:'Function',lv:'Hard',topic:'Functions',info:'The score should become 15.',start:HD+'void addBonus(int score) {\n    score += 10;\n}\nint main() {\n    int s = 5;\n    addBonus(s);\n    cout << s << endl;\n    return 0;\n}',tests:[T(/^15/m)],hints:['The function receives a copy of s.','Take the parameter by reference: int &score.']}
+];
+const bugDone=id=>!!(S.bug&&S.bug[id]&&S.bug[id].done);
+const BF={t:'All'};
+
+/* ----- real activity tracking ----- */
+let lastAct=Date.now(),sess=null;
+const markDay=()=>{S.days=S.days||{};S.days[dk()]=1};
+['keydown','click','touchstart','pointerdown'].forEach(e=>addEventListener(e,()=>{lastAct=Date.now()},true));
+setInterval(()=>{if(document.hidden||Date.now()-lastAct>60000||!live.length)return;S.time=S.time||{};const k=dk();S.time[k]=(S.time[k]||0)+5;if(sess)sess.secs+=5;markDay();save()},5000);
+function track(m,type){S.ev=S.ev||[];S.ev.push({d:Date.now(),k:type,id:m.id,tp:m.topic,t:m.t});if(S.ev.length>600)S.ev=S.ev.slice(-600);
+  if(type==='pass'){S.comp=S.comp||{};if(S.comp[m.id]===undefined)S.comp[m.id]=sess?sess.secs:0;markDay()}save()}
+function meta(k){let m;
+  if(m=/^lesson_(.+)$/.exec(k)){const l=L.find(x=>x.id===m[1]);return l&&{id:k,t:l.t,topic:LT[l.id]||SECT[l.m]}}
+  if(m=/^prac_(.+)$/.exec(k)){const p=PR.find(x=>x.id===m[1]);return p&&{id:k,t:p.t,topic:SECT[p.m]}}
+  if(m=/^chal_(.+)$/.exec(k)){const c=dcFor(m[1]);return{id:k,t:'Daily: '+c.t,topic:c.topic}}
+  if(m=/^bug_(.+)$/.exec(k)){const b=BUGS.find(x=>x.id===m[1]);return b&&{id:k,t:'Bug: '+b.t,topic:b.topic}}
+  return null}
+{const o=ws;ws=function(el,op){const m=meta(op.key||'');sess={secs:0};
+  const op2=m?Object.assign({},op,{onPass:()=>{track(m,'pass');op.onPass&&op.onPass()}}):op;
+  o(el,op2);if(m)el.addEventListener('click',e=>{if(e.target.closest('[data-a=check]'))track(m,'attempt')},true)}}
+const streak=()=>{let n=0,d=new Date();const D=S.days||{};if(!D[dk(d)])d.setDate(d.getDate()-1);while(D[dk(d)]){n++;d.setDate(d.getDate()-1)}return n};
+const fm=s=>s>=3600?(s/3600).toFixed(1)+' h':Math.round(s/60)+' min';
+
+/* ----- views ----- */
+V.analytics=()=>{const ev=S.ev||[],tm=Object.values(S.time||{}).reduce((a,b)=>a+b,0),cs=Object.values(S.comp||{}),avg=cs.length?Math.round(cs.reduce((a,b)=>a+b,0)/cs.length):0,
+ pr=PR.filter(p=>pDone(p.id)).length,bg=BUGS.filter(b=>bugDone(b.id)).length,ch=Object.values(S.dc||{}).filter(x=>x.done).length,pct=Math.round(doneN()/L.length*100),
+ st=TP9.map(t=>{const a=ev.filter(e=>e.tp===t&&e.k==='attempt').length,p=ev.filter(e=>e.tp===t&&e.k==='pass').length;return{t,a,p,r:a?Math.min(100,Math.round(p/a*100)):null}}),
+ strong=st.filter(x=>x.a>=2&&x.r>=80).sort((a,b)=>b.r-a.r).slice(0,3),weak=st.filter(x=>x.a>=2&&x.r<60).sort((a,b)=>a.r-b.r).slice(0,3),
+ miss={};ev.forEach(e=>{if(e.k==='attempt'){miss[e.id]=miss[e.id]||{t:e.t,a:0,p:0};miss[e.id].a++}else if(e.k==='pass'&&miss[e.id])miss[e.id].p++});
+ const top=Object.values(miss).map(x=>({...x,f:x.a-x.p})).filter(x=>x.f>0).sort((a,b)=>b.f-a.f).slice(0,5),
+ days=[...Array(14)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-13+i);const k=dk(d);return{k,m:Math.round(((S.time||{})[k]||0)/60)}}),mx=Math.max(1,...days.map(d=>d.m)),
+ wd=st.filter(x=>x.a>0).sort((a,b)=>a.r-b.r),sg=[];
+ if(wd.length&&wd[0].r<80)sg.push(`Practise <b>${wd[0].t}</b>: your pass rate is ${wd[0].r}%. ${lk('practice','Open Practice')}`);
+ const un=st.filter(x=>!x.a);if(un.length)sg.push('No activity yet in: '+un.map(x=>x.t).join(', ')+'.');
+ sg.push(`Next lesson: ${lk('lesson/'+L[curIdx()].id,L[curIdx()].t)}`);
+ if(!(S.dc&&S.dc[dk()]&&S.dc[dk()].done))sg.push(`Today's ${lk('challenge','daily challenge')} is waiting.`);
+ if(bg<BUGS.length)sg.push(`Fix more bugs in the ${lk('debuglab','Debugging Lab')}.`);
+ const sc=(n,l)=>`<div class="card stat"><b>${n}</b>${l}</div>`,li=a=>a.length?a.map(x=>`<li>${x}</li>`).join(''):'<li class=mu>Not enough data yet (needs 2+ Check Answer attempts in a topic).</li>';
+ return`<h1>Analytics</h1><p class=mu>Everything here comes from your real activity in this browser.</p>
+<div class=card><div class=row style="justify-content:space-between"><b>Overall course progress</b><span class=mu>${pct}%</span></div>${bar(pct)}</div>
+<div class=grid>${sc(doneN()+'/'+L.length,'Lessons completed')}${sc(pr+'/'+PR.length,'Practice completed')}${sc(projN()+'/'+PROJ.length,'Projects completed')}${sc(bg+'/'+BUGS.length,'Bugs fixed')}${sc(ch,'Daily challenges done')}${sc(fm(tm),'Coding time')}${sc(cs.length?Math.floor(avg/60)+'m '+avg%60+'s':'-','Average completion time')}${sc(streak()+' 🔥','Day streak')}</div>
+<div class=card><h2>Topic performance</h2>${st.map(x=>`<div style="margin:8px 0"><div class=row style="justify-content:space-between"><span>${x.t}</span><span class=mu>${x.a?x.r+'% pass rate · '+x.a+' checks':'no data yet'}</span></div>${bar(x.r||0)}</div>`).join('')}</div>
+<div class=two><div class=card><h3>Strongest topics</h3><ul>${li(strong.map(x=>x.t+' ('+x.r+'%)'))}</ul><h3>Needs improvement</h3><ul>${li(weak.map(x=>x.t+' ('+x.r+'%)'))}</ul></div>
+<div class=card><h3>Frequently missed</h3><ul>${top.length?top.map(x=>`<li>${esc(x.t)} <span class=mu>(${x.f} missed checks)</span></li>`).join(''):'<li class=mu>Nothing missed yet.</li>'}</ul><h3>Suggested next</h3><ul>${sg.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>
+<div class=card><h2>Progress over time</h2><div style="display:flex;gap:4px;align-items:flex-end;height:90px">${days.map(d=>`<div title="${d.k}: ${d.m} min" style="flex:1;background:var(--y);opacity:${d.m?1:.2};height:${Math.max(4,d.m/mx*100)}%;border-radius:3px"></div>`).join('')}</div><span class=mu>Active coding minutes, last 14 days</span></div>`};
+V.challenge=()=>{const k=dk(),c=dcFor(k),D=S.dc||{},rows=[...Array(14)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-i);const kk=dk(d),x=D[kk],cc=dcFor(kk);return`<div class=lesson><span>${x&&x.done?'✅':x?'▶️':'⬜'} ${kk} · ${cc.t} <span class=tag>${cc.lv}</span>${x&&x.done?`<span class=mu> ${Math.round((x.secs||0)/60)} min${x.timed?' · timed':''}</span>`:''}</span><a class=b href="#chal/${kk}">${x&&x.done?'Revisit':'Open'}</a></div>`}).join('');
+return`<h1>Daily Challenge</h1><p class=mu>One new challenge every day. Individual practice only.</p><div class=card><span class=tag>${c.lv}</span><span class=tag>${c.topic}</span><h2>${c.t}</h2><p>${c.info}</p><a class="b y" href="#chal/${k}">${D[k]&&D[k].done?'Revisit today':'Start today'}</a></div><div class=card><h2>Last 14 days</h2>${rows}</div>`};
+V.chal=id=>{if(!/^\d{4}-\d\d-\d\d$/.test(id)||id>dk())return'<h1>Not found</h1><a class=b href="#challenge">Back</a>';const c=dcFor(id),x=(S.dc||{})[id];
+return`<p class=mu><a href="#challenge" style="color:var(--p)">← Challenges</a></p><h1>${c.t}</h1><div class=two><div class=card><span class=tag>${c.lv}</span><span class=tag>${id}</span><p>${c.info}</p><label><input type=checkbox id=tm> Timed mode (10 minutes)</label> <b id=tt></b>${x&&x.done?'<div class="msg ok">✔ Completed</div>':''}</div><div id=w></div></div>`};
+V.debuglab=()=>{const list=BUGS.filter(b=>BF.t==='All'||b.type===BF.t),d=BUGS.filter(b=>bugDone(b.id)).length;
+return`<h1>Debugging Lab</h1><p class=mu>Fix broken programs. Bugs fixed: <b>${d}/${BUGS.length}</b></p>${bar(Math.round(d/BUGS.length*100))}<div class=row style="margin:14px 0"><select id=bf><option>All</option>${BT.map(t=>`<option ${t===BF.t?'selected':''}>${t}</option>`).join('')}</select></div>
+${list.map(b=>`<div class=card style="margin-bottom:10px"><div class=row style="justify-content:space-between"><div><b>${bugDone(b.id)?'✅ ':''}${b.t}</b><br><span class=tag>${b.type}</span><span class=tag>${b.lv}</span></div><a class="b ${bugDone(b.id)?'':'y'}" href="#bug/${b.id}">${bugDone(b.id)?'Revisit':'Fix it'}</a></div></div>`).join('')}`};
+V.bug=id=>{const b=BUGS.find(x=>x.id===id);if(!b)return'<h1>Not found</h1><a class=b href="#debuglab">Back</a>';
+return`<p class=mu><a href="#debuglab" style="color:var(--p)">← Debugging Lab</a></p><h1>${b.t}</h1><div class=two><div class=card><span class=tag>${b.type}</span><span class=tag>${b.lv}</span><p>${b.info}</p><p class=mu>Fix the code, then press Check Answer.</p>${bugDone(id)?'<div class="msg ok">✔ Fixed</div>':''}</div><div id=w></div></div>`};
+NAV.splice(NAV.findIndex(x=>x[0]==='practice')+1,0,['challenge','Daily Challenge'],['debuglab','Debugging Lab']);
+NAV.splice(NAV.findIndex(x=>x[0]==='progress'),0,['analytics','Analytics']);
+{const o=mount;mount=function(){clearInterval(window._tid);sess=null;o();const[r,id]=(location.hash.slice(1)||'dash').split('/');
+const hl={chal:'challenge',bug:'debuglab'}[r]||r,a=$('#side a[href="#'+hl+'"]');if(a)a.classList.add('on');
+if(r==='debuglab')$('#bf').onchange=e=>{BF.t=e.target.value;mount()};
+if(r==='bug'){const b=BUGS.find(x=>x.id===id);if(!b)return;const op={key:'bug_'+b.id,files:[{n:'main.cpp',c:S.code['bug_'+b.id]||b.start}],stdin:b.stdin,tests:b.tests,hints:b.hints,onPass:()=>{S.bug=S.bug||{};if(!bugDone(b.id)){S.bug[b.id]={done:1,d:Date.now()};log('Fixed bug: '+b.t);save()}}};ws($('#w'),op);op.files[0].c=b.start}
+if(r==='chal'&&/^\d{4}-\d\d-\d\d$/.test(id)&&id<=dk()){const c=dcFor(id);S.dc=S.dc||{};S.dc[id]=S.dc[id]||{t:c.t,lv:c.lv};save();let timed=false,left=600;
+const tick=()=>{$('#tt').textContent=timed?'⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):''};
+const op={key:'chal_'+id,files:[{n:'main.cpp',c:S.code['chal_'+id]||c.start}],stdin:c.stdin,tests:c.tests,hints:c.hints,onPass:()=>{const x=S.dc[id];if(!x.done){x.done=Date.now();x.secs=sess?sess.secs:0;x.timed=timed;log('Daily challenge: '+c.t);save()}}};
+ws($('#w'),op);op.files[0].c=c.start;
+$('#tm').onchange=e=>{clearInterval(window._tid);timed=e.target.checked;left=600;tick();if(timed)window._tid=setInterval(()=>{left--;if(left<=0){clearInterval(window._tid);timed=false;$('#tt').textContent="⏰ Time's up! Keep going untimed."}else tick()},1000)}}
+if(r==='prac'){const p=PR.find(x=>x.id===id),pc=$('#pc');if(p&&pc)pc.addEventListener('click',()=>{const m={id:'prac_'+p.id,t:p.t,topic:SECT[p.m]};track(m,'attempt');if($('#pa').value.trim().replace(/\s+/g,' ')===p.answer)track(m,'pass')},true)}}}
+/* ===== END UPDATE 3 ===== */
 </script></body></html>
