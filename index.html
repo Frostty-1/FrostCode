@@ -935,4 +935,56 @@ ws($('#w'),op);op.files[0].c=c.start;
 $('#tm').onchange=e=>{clearInterval(window._tid);timed=e.target.checked;left=600;tick();if(timed)window._tid=setInterval(()=>{left--;if(left<=0){clearInterval(window._tid);timed=false;$('#tt').textContent="⏰ Time's up! Keep going untimed."}else tick()},1000)}}
 if(r==='prac'){const p=PR.find(x=>x.id===id),pc=$('#pc');if(p&&pc)pc.addEventListener('click',()=>{const m={id:'prac_'+p.id,t:p.t,topic:SECT[p.m]};track(m,'attempt');if($('#pa').value.trim().replace(/\s+/g,' ')===p.answer)track(m,'pass')},true)}}}
 /* ===== END UPDATE 3 ===== */
+/* ===== UPDATE 4 (Stage 3): Project Center + Achievements ===== */
+BUGS.push(
+{id:'b9',t:'Whole-number average',type:'Calculation',lv:'Medium',topic:'Variables',info:'The average of 1, 2 and 4 should print 2.33333.',start:HD+'int main() {\n    int a, b, c;\n    cin >> a >> b >> c;\n    double avg = (a + b + c) / 3;\n    cout << avg << endl;\n    return 0;\n}',stdin:'1 2 4',tests:[T(/^2\.33/m,'1 2 4'),T(/^3/m,'3 3 3')],hints:['(a + b + c) / 3 is calculated with ints first.','Divide by 3.0 instead.']},
+{id:'b10',t:'Address instead of value',type:'Pointer',lv:'Medium',topic:'Pointers',info:'It should print the score, 10, but prints something strange.',start:HD+'int main() {\n    int score = 10;\n    int* p = &score;\n    cout << p << endl;\n    return 0;\n}',tests:[T(/^10$/m)],hints:['A pointer holds an address.','Use *p to get the value it points to.']});
+PROJ.push({id:'p16',t:'File Management Simulator',lv:'Intermediate',skills:['map','strings','functions'],obj:['Store files as name-to-content in a map','Create, delete and list files','Rename a file','Print the total size of all files'],hint:''});
+const PH={p0:'Read a, op, b with cin, then use switch (op).',p1:'Use rand() % 100 + 1 and a while loop that stops when guess == secret.',p2:'Call srand(time(0)) once, then rand() % (hi - lo + 1) + lo.',p3:'Keep the current room in a string and use if/else on what the player types.',p4:'Use a vector<string>; remove with v.erase(v.begin() + i).',p5:'Keep health in a class and clamp it: if (health < 0) health = 0;',p6:'Loop over days; add random income and subtract random expenses.',p7:'Store prices in a vector; percent change = (now - before) / before * 100.',p8:'Make Player and Enemy classes with takeDamage(); loop until one has hp <= 0.',p9:'Roll rand() % 4 and use switch to choose the event.',p10:'Reject a withdrawal if amount > balance and print a message.',p11:'Needs raylib installed locally: DrawRectangle plus IsKeyDown(KEY_RIGHT).',p12:'Clamp x between 0 and the screen width after moving.',p13:'Call CheckCollisionRecs(player, obstacle) every frame.',p14:'Add gravity to vy each frame; set vy negative to jump while on the ground.',p15:'Keep a vector of enemies; update and draw every one each frame.',p16:'Use map<string,string> files; files.erase(name) deletes an entry.'};
+const GEN='Write the smallest version that compiles, run it, then add one objective at a time.';
+const PL={Intermediate:['Beginner',3],Graphics:['Intermediate',2]};
+const lvDone=lv=>PROJ.filter(p=>p.lv===lv&&S.proj[p.id]).length;
+const pLocked=p=>!!PL[p.lv]&&lvDone(PL[p.lv][0])<PL[p.lv][1];
+const msList=p=>['Plan the program in comments first',...p.obj,'Test it with several different inputs','Clean up and comment your code'];
+const msArr=p=>msList(p).map((_,i)=>!!(S.ms&&S.ms[p.id]&&S.ms[p.id][i]));
+const msDone=p=>msArr(p).filter(Boolean).length;
+const msPct=p=>Math.round(msDone(p)/msList(p).length*100);
+V.projects=()=>`<h1>Project Center</h1><p class=mu>Larger programs you build over several sessions. Your code and milestones save automatically.</p>`+['Beginner','Intermediate','Graphics'].map(lv=>{const lock=PL[lv]&&lvDone(PL[lv][0])<PL[lv][1];
+return`<h2 style="margin-top:20px">${lv}</h2>${lock?`<p class=mu>🔒 Complete ${PL[lv][1]} ${PL[lv][0]} projects to unlock (${lvDone(PL[lv][0])}/${PL[lv][1]}).</p>`:''}<div class=grid>${PROJ.filter(p=>p.lv===lv).map(p=>`<a href="#project/${p.id}" style="text-decoration:none;color:inherit"><div class=card style="margin:0;${lock?'opacity:.5':''}"><b>${S.proj[p.id]?'✅ ':lock?'🔒 ':''}${p.t}</b><br>${p.skills.map(s=>`<span class=tag>${s}</span>`).join('')}<br><span class=mu>${msDone(p)}/${msList(p).length} milestones${S.code['proj_'+p.id]&&!S.proj[p.id]?' · in progress':''}</span>${bar(msPct(p))}</div></a>`).join('')}</div>`}).join('');
+V.project=id=>{const p=PROJ.find(x=>x.id===id);if(!p)return'<h1>Not found</h1><a class=b href="#projects">Back</a>';
+const back='<p class=mu><a href="#projects" style="color:var(--p)">← Project Center</a></p>';
+if(pLocked(p))return`${back}<h1>${p.t}</h1><div class=card>🔒 Complete ${PL[p.lv][1]} ${PL[p.lv][0]} projects first (${lvDone(PL[p.lv][0])}/${PL[p.lv][1]}).</div><div id=w style="display:none"></div><button id=pd hidden></button>`;
+const a=msArr(p);
+return`${back}<h1>${p.t}</h1><div class=two><div class=card><span class=tag>${p.lv}</span><h3>Description</h3>Build a ${p.t.toLowerCase()} in C++ using ${p.skills.join(', ')}.<h3>Requirements</h3><ul>${p.obj.map(o=>`<li>${o}</li>`).join('')}</ul>
+<h3>Milestones <span class=mu id=mc>${msDone(p)}/${a.length}</span></h3><div id=mb>${bar(msPct(p))}</div><div id=ms style="margin-top:8px">${msList(p).map((m,i)=>`<label style="display:block;margin:6px 0;cursor:pointer"><input type=checkbox data-i=${i} ${a[i]?'checked':''}> ${esc(m)}</label>`).join('')}</div>
+<p class=mu>Check every milestone to complete the project. Your code saves automatically. Test by running with different inputs in the stdin box.${p.lv==='Graphics'?' <b>Graphics projects need raylib installed locally</b>; a browser compiler cannot open a window.':''}</p><div class=row><button class=b id=ph>Show a hint</button></div><div id=pm></div><div id=pk>${S.proj[p.id]?'<div class="msg ok">✔ Project complete</div>':''}</div><button id=pd hidden></button></div><div id=w></div></div>`};
+
+/* ----- achievements ----- */
+{const oc=compile;compile=async function(s,i){const r=await oc(s,i);if(!r.compileErr){S.runs=(S.runs||0)+1;save()}return r}}
+const nPr=()=>PR.filter(p=>pDone(p.id)).length,nBug=()=>BUGS.filter(b=>bugDone(b.id)).length;
+const ACH=[
+['first_lesson','First Steps','Complete your first lesson',()=>doneN()>=1,()=>doneN()+'/1'],
+['first_run','Hello, Compiler','Run your first program',()=>(S.runs||0)>=1||S.act.some(a=>a.t==='Ran code'),()=>'0/1'],
+['prac10','Practice Makes Perfect','Complete 10 practice exercises',()=>nPr()>=10,()=>Math.min(10,nPr())+'/10'],
+['bug10','Bug Squasher','Fix 10 bugs in the Debugging Lab',()=>nBug()>=10,()=>Math.min(10,nBug())+'/10'],
+['proj1','Builder','Complete a project',()=>projN()>=1,()=>'0/1'],
+['ptr','Pointer Master','Finish the Pointers lesson and fix both pointer bugs',()=>!!S.done.l5&&bugDone('b5')&&bugDone('b10'),()=>[!!S.done.l5,bugDone('b5'),bugDone('b10')].filter(Boolean).length+'/3'],
+['streak7','Seven-Day Streak','Code on 7 days in a row',()=>streak()>=7,()=>Math.min(7,streak())+'/7'],
+['sec31','Finisher','Complete Section 31',()=>!!S.done.m17_0,()=>'0/1'],
+['chal1','Daily Driver','Complete a daily challenge',()=>Object.values(S.dc||{}).some(x=>x.done),()=>'0/1'],
+['core','Core Graduate','Complete all 8 core modules',()=>[0,1,2,3,4,5,6,7].every(i=>S.done['l'+i]),()=>[0,1,2,3,4,5,6,7].filter(i=>S.done['l'+i]).length+'/8']];
+function toast(t){try{const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;right:16px;bottom:16px;background:#191B22;border:1px solid #FACC15;color:#E5E7EB;padding:12px 16px;border-radius:8px;z-index:99;max-width:300px';document.body.appendChild(d);setTimeout(()=>d.remove(),5000)}catch(e){}}
+function checkAch(){S.ach=S.ach||{};const nw=ACH.filter(a=>!S.ach[a[0]]&&a[3]());if(!nw.length)return;nw.forEach(a=>S.ach[a[0]]=Date.now());save();toast('🏆 '+nw.map(a=>a[1]).join(', '))}
+setInterval(checkAch,4000);
+{const os=V.settings;V.settings=()=>{const n=ACH.filter(a=>(S.ach||{})[a[0]]).length;
+return os()+`<div class=card><h2>🏆 Achievements (${n}/${ACH.length})</h2><div class=grid>${ACH.map(a=>{const t=(S.ach||{})[a[0]];return`<div class=card style="margin:0;${t?'border-color:var(--y)':'opacity:.55'}"><b>${t?'🏆':'🔒'} ${a[1]}</b><br><span class=mu>${a[2]}</span><br><span class=mu>${t?'Earned '+new Date(t).toLocaleDateString():a[4]()}</span></div>`}).join('')}</div></div>`}}
+
+{const o=mount;mount=function(){o();const[r,id]=(location.hash.slice(1)||'dash').split('/');
+if(r==='project'){const p=PROJ.find(x=>x.id===id);if(p&&!pLocked(p)){let hi=0;const hs=[PH[p.id]||GEN,GEN,'Print values with cout while you debug, then remove the prints.'];
+document.querySelectorAll('#ms input').forEach(cb=>cb.onchange=()=>{S.ms=S.ms||{};const a=msArr(p);a[+cb.dataset.i]=cb.checked;S.ms[p.id]=a;const all=a.every(Boolean);
+if(all&&!S.proj[p.id]){S.proj[p.id]=1;log('Completed project: '+p.t)}else if(!all&&S.proj[p.id])S.proj[p.id]=0;save();
+$('#mb').innerHTML=bar(msPct(p));$('#mc').textContent=msDone(p)+'/'+a.length;$('#pk').innerHTML=all?'<div class="msg ok">✔ Project complete</div>':'';checkAch()});
+$('#ph').onclick=()=>{$('#pm').innerHTML='<div class="msg no">💡 '+esc(hs[Math.min(hi++,hs.length-1)])+'</div>'}}}
+checkAch()}}
+/* ===== END UPDATE 4 ===== */
 </script></body></html>
