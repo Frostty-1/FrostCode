@@ -418,4 +418,425 @@ V.sessions=()=>`<h1>Session History</h1>`+stats(true);
   const empty=!inp.value.trim();n.style.color=empty?'var(--y)':'';
   n.textContent=empty?'⚠ The input box is empty. If your program uses cin or getline, type the values it needs in the box on the left, then press Run again.':tip},true)}}
 /* ===== END UPDATE 3 ===== */
+/* ===== UPDATE 2 (Stage 1): Sections 22-31 + Practice tab ===== */
+S.prac=S.prac||{};
+MODS.push('Advanced Data Structures','Advanced Functions','Object-Oriented Programming II','Memory Management II','Advanced C++ Tools','File Handling and Data','Debugging and Optimization','Game Development Architecture','Game Physics and Interaction','Larger C++ Projects');
+TOPICS.push('structs, enums, map, unordered_map, set, nesting','overloading, default parameters, inline, recursion, function pointers','inheritance, virtual functions, abstract classes, composition','new/delete, smart pointers, memory leaks','lambdas, templates, iterators, STL algorithms','reading and writing files, saving and loading','compiler errors, debugging, logic errors, cleaner code','game states, logic vs rendering, entities','velocity, gravity, collisions, delta time','combining everything into real projects');
+const T=(re,i='')=>({in:i,re});
+addLessons(8,[{t:'Structs, enums and maps',why:'A struct groups related values into one type. An enum names a fixed set of choices. A map stores values by key, like a dictionary.',an:'A struct is a form with labeled fields; a map is a phone book (name in, number out).',
+code:`#include <iostream>
+#include <map>
+#include <string>
+using namespace std;
+struct Item { string name; int qty; };
+enum class Color { Red, Green };
+int main() {
+    Item sword{"sword", 1};
+    map<string,int> stock;
+    stock["potion"] = 3;
+    stock["potion"] += 2;
+    cout << sword.name << " " << stock["potion"] << endl;
+    Color c = Color::Green;
+    cout << (c == Color::Green) << endl;
+    return 0;
+}`,notes:['map<string,int> pairs a text key with a number.','stock["potion"] creates the entry if it is missing.','enum class keeps names tidy: Color::Green.','unordered_map and unordered_set are faster but not sorted.'],
+task:'Count the words in the vector with a map, then print each as "word: count" (alphabetical).',
+start:`#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+using namespace std;
+int main() {
+    vector<string> words = {"apple", "pear", "apple"};
+    map<string,int> counts;
+    // count each word, then print lines like "apple: 2"
+    return 0;
+}`,stdin:'',tests:[T(/apple: 2\s+pear: 1/)],need:/map/,hints:['Loop over words and do counts[w]++;','Loop over the map with for (auto &p : counts) and print p.first and p.second.']}]);
+addLessons(9,[{t:'Overloading, defaults and recursion',why:'Functions can share a name if their parameters differ (overloading), have default values, and even call themselves (recursion).',an:'Recursion is a set of Russian dolls: open one, find a smaller one, until the smallest.',
+code:`#include <iostream>
+using namespace std;
+int area(int w, int h = 1) { return w * h; }
+double area(double r) { return 3.14 * r * r; }
+inline int twice(int x) { return x * 2; }
+int fact(int n) { return n <= 1 ? 1 : n * fact(n - 1); }
+int apply(int (*f)(int), int x) { return f(x); }
+int main() {
+    cout << area(3, 4) << " " << area(2.0) << " " << area(5) << endl;
+    cout << fact(4) << " " << apply(twice, 7) << endl;
+    return 0;
+}`,notes:['area(int,int) and area(double) are overloads.','h = 1 is a default parameter.','fact needs a base case (n <= 1) or it never stops.','int (*f)(int) is a pointer to a function.'],
+task:'Write a recursive factorial(n). Read n and print factorial(n).',
+start:`#include <iostream>
+using namespace std;
+// write factorial(n) here
+int main() {
+    int n;
+    cin >> n;
+    cout << factorial(n) << endl;
+    return 0;
+}`,stdin:'5',tests:[T(/^120/m,'5'),T(/^1\s*$/m,'0')],need:/factorial\s*\(\s*n\s*-\s*1\s*\)/,hints:['Base case: if n <= 1 return 1.','Otherwise return n * factorial(n - 1).']}]);
+addLessons(10,[{t:'Inheritance and virtual functions',why:'A child class can reuse a parent class. Virtual functions let the right version run through a parent pointer (polymorphism). An abstract class has at least one function marked = 0.',an:'A Shape is a general idea; Rect and Circle are specific kinds you can actually draw.',
+code:`#include <iostream>
+using namespace std;
+class Shape {
+public:
+    virtual double area() const = 0;
+    virtual ~Shape() {}
+};
+class Rect : public Shape {
+    double w, h;
+public:
+    Rect(double w, double h) : w(w), h(h) {}
+    double area() const override { return w * h; }
+};
+int main() {
+    Rect r(3, 4);
+    Shape* s = &r;
+    cout << s->area() << endl;
+    return 0;
+}`,notes:['class Rect : public Shape means Rect inherits Shape.','= 0 makes Shape abstract: you cannot create a plain Shape.','override asks the compiler to check you really replaced a virtual function.','Composition: a class that HAS another class as a member.'],
+task:'Write class Dog that inherits Animal and overrides speak() to print Woof.',
+start:`#include <iostream>
+using namespace std;
+class Animal {
+public:
+    virtual void speak() { cout << "..." << endl; }
+};
+// write class Dog here
+int main() {
+    Dog d;
+    Animal* a = &d;
+    a->speak();
+    return 0;
+}`,stdin:'',tests:[T(/^Woof/m)],need:/class\s+Dog\s*:\s*public\s+Animal/,hints:['class Dog : public Animal { public: ... };','Inside, write void speak() override { cout << "Woof" << endl; }']}]);
+addLessons(11,[{t:'Dynamic memory and smart pointers',why:'new puts data on the heap and you must delete it, or you get a memory leak. Smart pointers delete automatically.',an:'Raw new/delete is borrowing a library book and remembering to return it. A smart pointer returns it for you.',
+code:`#include <iostream>
+#include <memory>
+using namespace std;
+int main() {
+    int* raw = new int(5);
+    delete raw;
+    auto u = make_unique<int>(10);
+    auto s1 = make_shared<int>(20);
+    auto s2 = s1;
+    cout << *u << " " << *s2 << " " << s1.use_count() << endl;
+    return 0;
+}`,notes:['The stack is automatic and small; the heap is manual and large.','unique_ptr has exactly one owner.','shared_ptr counts owners and frees at zero.','Prefer make_unique/make_shared over new.'],
+task:'Create a unique_ptr<int> holding 42 with make_unique and print the value.',
+start:`#include <iostream>
+#include <memory>
+using namespace std;
+int main() {
+    // make the unique_ptr and print what it holds
+    return 0;
+}`,stdin:'',tests:[T(/^42/m)],need:/unique_ptr/,hints:['unique_ptr<int> p = make_unique<int>(42);','Use *p to read the value.']}]);
+addLessons(12,[{t:'Lambdas, templates and the STL',why:'A lambda is a small unnamed function. A template works with any type. The standard library has ready-made algorithms like sort and count_if.',an:'A template is a cookie cutter that works on any dough.',
+code:`#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+template <typename T>
+T biggest(T a, T b) { return a > b ? a : b; }
+int main() {
+    vector<int> v = {4, 2, 7};
+    sort(v.begin(), v.end());
+    int evens = count_if(v.begin(), v.end(), [](int x) { return x % 2 == 0; });
+    cout << v[0] << " " << evens << " " << biggest(3, 9) << endl;
+    return 0;
+}`,notes:['begin() and end() are iterators marking the range.','[](int x){ ... } is a lambda.','template <typename T> lets T be int, double, etc.','Include <algorithm> for sort, count_if, find.'],
+task:'Sort the vector from biggest to smallest using std::sort and a lambda.',
+start:`#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+int main() {
+    vector<int> v = {3, 1, 4, 1, 5};
+    // sort v biggest to smallest with a lambda
+    for (int x : v) cout << x << " ";
+    cout << endl;
+    return 0;
+}`,stdin:'',tests:[T(/5 4 3 1 1/)],need:/sort\s*\([^;]*\[/,hints:['sort(v.begin(), v.end(), ...)','The lambda: [](int a, int b) { return a > b; }']}]);
+addLessons(13,[{t:'Reading, writing and saving data',why:'ofstream writes text to a file and ifstream reads it back. Saving a game means writing values in a known order, then reading them in the same order (serialization).',an:'A save file is a note to your future self: write it clearly so you can read it later.',
+code:`#include <iostream>
+#include <fstream>
+#include <string>
+using namespace std;
+int main() {
+    ofstream out("save.txt");
+    out << "Hero 100" << endl;
+    out.close();
+    ifstream in("save.txt");
+    string name; int hp;
+    if (in >> name >> hp) cout << name << " " << hp << endl;
+    else cout << "no save found" << endl;
+    return 0;
+}`,notes:['Always check the file opened/read correctly.','Write and read fields in the same order.','The online compiler may not keep files, so practice here uses stringstreams, which work the same way.'],
+task:'Use an istringstream to read the name and hp from the line, then print: Hero has 100 hp',
+start:`#include <iostream>
+#include <sstream>
+#include <string>
+using namespace std;
+int main() {
+    string line = "Hero 100";
+    istringstream in(line);
+    // read name and hp from "in", then print the sentence
+    return 0;
+}`,stdin:'',tests:[T(/Hero has 100 hp/)],hints:['Declare string name; int hp;','in >> name >> hp; then cout << name << " has " << hp << " hp".']}]);
+addLessons(14,[{t:'Debugging and cleaner code',why:'Debugging is detective work: read the first compiler error, print values to trace the program, and test small pieces.',an:'A bug is a wrong turn; printing values is dropping breadcrumbs so you can see where you went wrong.',
+code:`#include <iostream>
+using namespace std;
+int main() {
+    int total = 0;
+    for (int i = 1; i <= 3; i++) {
+        total += i;
+        cout << "i=" << i << " total=" << total << endl;
+    }
+    return 0;
+}`,notes:['Print variables inside loops to trace logic errors.','Off-by-one errors (< vs <=) are very common.','Small functions with clear names are easier to debug.'],
+task:'This should print 15 but does not. Find and fix the bug.',
+start:`#include <iostream>
+using namespace std;
+int main() {
+    int sum = 0;
+    for (int i = 1; i < 5; i++) sum += i;
+    cout << "Sum 1..5 = " << sum << endl;
+    return 0;
+}`,stdin:'',tests:[T(/Sum 1\.\.5 = 15/)],hints:['Trace it: which values of i are added?','Should the loop include 5?']}]);
+addLessons(15,[{t:'Game states and architecture',why:'Bigger games separate game logic (update) from drawing (render), and use states like Menu, Playing and GameOver.',an:'A theatre has actors (logic) and a camera (rendering). Keep them separate so you can change either.',
+code:`#include <iostream>
+using namespace std;
+enum class State { Menu, Playing };
+struct Game {
+    State state = State::Menu;
+    int x = 0;
+    void update() { if (state == State::Playing) x++; }
+    void draw() const { cout << "x=" << x << endl; }
+};
+int main() {
+    Game g;
+    g.state = State::Playing;
+    g.update();
+    g.draw();
+    return 0;
+}`,notes:['update() changes data; draw() only shows it.','An enum makes states readable.','Entities are game objects (player, enemy) usually stored in a vector.'],
+task:'Finish nextState so the states go MENU, PLAY, OVER, then back to MENU.',
+start:`#include <iostream>
+using namespace std;
+enum State { MENU, PLAY, OVER };
+const char* names[] = {"MENU", "PLAY", "OVER"};
+State nextState(State s) {
+    return s; // TODO
+}
+int main() {
+    State s = MENU;
+    for (int i = 0; i < 4; i++) { cout << names[s] << " "; s = nextState(s); }
+    cout << endl;
+    return 0;
+}`,stdin:'',tests:[T(/MENU PLAY OVER MENU/)],hints:['Use if/else or a switch on s.','OVER should return MENU.']}]);
+addLessons(16,[{t:'Velocity, gravity and collisions',why:'Position changes by velocity, velocity changes by acceleration (like gravity). Multiply by delta time (dt) so movement is the same on any frame rate.',an:'Speed is how far you go each second; gravity makes that speed change each second.',
+code:`#include <iostream>
+using namespace std;
+int main() {
+    double y = 0, vy = 0, g = -9.8, dt = 0.5;
+    for (int i = 0; i < 3; i++) {
+        vy += g * dt;
+        y += vy * dt;
+        cout << "y=" << y << endl;
+    }
+    return 0;
+}`,notes:['vy += g * dt updates velocity.','y += vy * dt updates position.','Collision: two rectangles overlap when they overlap on both x and y.'],
+task:'Simulate 10 steps: each step update v with g*dt, then y with v*dt. Print y with 2 decimals.',
+start:`#include <iostream>
+#include <iomanip>
+using namespace std;
+int main() {
+    double y = 0, v = 10, g = -10, dt = 0.1;
+    for (int step = 0; step < 10; step++) {
+        // update velocity, then position
+    }
+    cout << fixed << setprecision(2) << y << endl;
+    return 0;
+}`,stdin:'',tests:[T(/^4\.50/m)],hints:['First: v += g * dt;','Then: y += v * dt;']}]);
+addLessons(17,[{t:'Putting it all together',why:'Real projects combine structs, vectors, functions, classes and saving. Plan small pieces, build one, test it, then add the next.',an:'Building a project is like cooking a meal: prepare each dish, then serve them together.',
+code:`#include <iostream>
+#include <vector>
+#include <string>
+using namespace std;
+struct Item { string name; int qty; };
+int main() {
+    vector<Item> bag = {{"sword", 1}};
+    bag.push_back({"potion", 3});
+    for (const Item& it : bag) cout << it.name << " x" << it.qty << endl;
+    return 0;
+}`,notes:['A vector of structs is a simple inventory.','Use the Project and Build Something sections to practise full programs.','Split big programs into functions and files.'],
+task:'Add up every qty in the inventory and print: Total: 4',
+start:`#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+struct Item { string name; int qty; };
+int main() {
+    vector<Item> items = {{"sword", 1}, {"potion", 3}};
+    // sum the quantities and print the total
+    return 0;
+}`,stdin:'',tests:[T(/Total: 4/)],need:/for/,hints:['int total = 0; then loop over items.','total += it.qty; then cout << "Total: " << total']}]);
+
+/* ----- Practice tab ----- */
+const PR=[];
+const ex=(id,m,t,lv,type,info,req,start,tests,hints,more)=>PR.push({id,m,t,lv,type,info,req,start,tests,hints,...more});
+ex('s22a',8,'Struct copy','Easy','predict','Assigning a struct makes an independent copy.',['Work out exactly what the program prints.'],`#include <iostream>
+using namespace std;
+struct P { int x; int y; };
+int main() {
+    P a{1, 2};
+    P b = a;
+    b.x = 9;
+    cout << a.x << " " << b.x << endl;
+    return 0;
+}`,[],['Changing b does not change a.'],{answer:'1 9'});
+ex('s22b',8,'Count distinct numbers','Medium','write','Sets keep only unique values.',['Read 5 integers','Print how many are distinct'],`#include <iostream>
+#include <unordered_set>
+using namespace std;
+int main() {
+    unordered_set<int> seen;
+    // read 5 integers, insert them, print how many distinct values
+    return 0;
+}`,[T(/^3/m,'1 2 2 3 3'),T(/^5/m,'9 8 7 6 5')],['Insert each number with seen.insert(x);','Print seen.size().'],{stdin:'1 2 2 3 3'});
+ex('s23a',9,'Fix the recursion','Easy','fix','This function never stops.',['Make it print 15'],`#include <iostream>
+using namespace std;
+int sumTo(int n) {
+    return n + sumTo(n - 1);
+}
+int main() {
+    cout << sumTo(5) << endl;
+    return 0;
+}`,[T(/^15/m)],['Every recursion needs a base case.','Add: if (n <= 0) return 0;'],{});
+ex('s23b',9,'Default parameter','Easy','fill','Replace /*FILL*/ with the right value.',['power(5) should print 25'],`#include <iostream>
+using namespace std;
+int power(int base, int exp = /*FILL*/) {
+    int r = 1;
+    for (int i = 0; i < exp; i++) r *= base;
+    return r;
+}
+int main() {
+    cout << power(5) << endl;
+    return 0;
+}`,[T(/^25/m)],['25 is 5 to the power of what?'],{need:/exp\s*=\s*2/});
+ex('s24a',10,'Virtual or not?','Medium','predict','Virtual functions pick the real object type.',['Predict the output.'],`#include <iostream>
+using namespace std;
+class A { public: virtual void hi() { cout << "A"; } };
+class B : public A { public: void hi() override { cout << "B"; } };
+int main() {
+    B b;
+    A* p = &b;
+    p->hi();
+    cout << endl;
+    return 0;
+}`,[],['The pointer is type A, but the object is a B.'],{answer:'B'});
+ex('s24b',10,'Rectangle shape','Medium','write','Implement an abstract class.',['Write class Rect : public Shape','Constructor takes width and height','Print 12'],`#include <iostream>
+using namespace std;
+class Shape {
+public:
+    virtual double area() const = 0;
+    virtual ~Shape() {}
+};
+// write class Rect here
+int main() {
+    Rect r(3, 4);
+    Shape* s = &r;
+    cout << s->area() << endl;
+    return 0;
+}`,[T(/^12/m)],['Store w and h as members.','double area() const override { return w * h; }'],{need:/public\s+Shape/});
+ex('s25a',11,'Shared owners','Easy','predict','shared_ptr counts how many owners exist.',['Predict the output.'],`#include <iostream>
+#include <memory>
+using namespace std;
+int main() {
+    auto a = make_shared<int>(5);
+    auto b = a;
+    cout << a.use_count() << endl;
+    return 0;
+}`,[],['How many shared_ptrs point at the int?'],{answer:'2'});
+ex('s26a',12,'Count evens','Medium','write','Use a standard algorithm with a lambda.',['Count even numbers with count_if','Print 3'],`#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+int main() {
+    vector<int> v = {1, 2, 3, 4, 6};
+    // print how many numbers are even
+    return 0;
+}`,[T(/^3/m)],['count_if(v.begin(), v.end(), lambda)','Lambda: [](int x) { return x % 2 == 0; }'],{need:/count_if/});
+ex('s26b',12,'Generic maximum','Hard','write','Write a template that works for ints and doubles.',['Write template function maxOf(a, b)','Output: 7 2.5'],`#include <iostream>
+using namespace std;
+// write maxOf here
+int main() {
+    cout << maxOf(3, 7) << " " << maxOf(2.5, 1.5) << endl;
+    return 0;
+}`,[T(/^7 2\.5/m)],['template <typename T> T maxOf(T a, T b) { ... }'],{need:/template/});
+ex('s27a',13,'Build a save line','Medium','write','Serialization turns data into text.',['Use ostringstream','Print: name=Hero;hp=100'],`#include <iostream>
+#include <sstream>
+using namespace std;
+int main() {
+    string name = "Hero";
+    int hp = 100;
+    ostringstream out;
+    // write "name=Hero;hp=100" into out, then print out.str()
+    return 0;
+}`,[T(/name=Hero;hp=100/)],['out << "name=" << name << ";hp=" << hp;','Then cout << out.str() << endl;'],{});
+ex('s28a',14,'Wrong average','Easy','fix','Integer division throws away decimals.',['Make it print 2.5'],`#include <iostream>
+using namespace std;
+int main() {
+    int sum = 10, n = 4;
+    double avg = sum / n;
+    cout << avg << endl;
+    return 0;
+}`,[T(/^2\.5/m)],['sum / n is done with ints first.','Cast one side: (double)sum / n'],{});
+ex('s29a',15,'Enum value','Easy','predict','An enum class value can be converted to its number.',['Predict the output.'],`#include <iostream>
+using namespace std;
+enum class S { Menu, Play, Over };
+int main() {
+    S s = S::Over;
+    cout << static_cast<int>(s) << endl;
+    return 0;
+}`,[],['Counting starts at 0.'],{answer:'2'});
+ex('s30a',16,'Rectangle collision','Hard','write','Rectangles overlap when they overlap on both axes.',['Write bool overlap(Rect a, Rect b)','Output: 1 0'],`#include <iostream>
+using namespace std;
+struct Rect { float x, y, w, h; };
+// write overlap here
+int main() {
+    Rect a{0, 0, 10, 10}, b{5, 5, 10, 10}, c{20, 20, 5, 5};
+    cout << overlap(a, b) << " " << overlap(a, c) << endl;
+    return 0;
+}`,[T(/^1 0/m)],['They overlap if a.x < b.x + b.w and b.x < a.x + a.w.','Check the same for y, and combine with &&.'],{});
+ex('s31a',17,'Mini calculator','Medium','write','Combine input, branching and validation.',['Read: number operator number','Support + - * /','Division by zero prints: Cannot divide by zero'],`#include <iostream>
+using namespace std;
+int main() {
+    double a, b;
+    char op;
+    cin >> a >> op >> b;
+    // print the result
+    return 0;
+}`,[T(/^42/m,'6 * 7'),T(/^5/m,'9 - 4'),T(/Cannot divide by zero/,'8 / 0')],['Use switch (op) with cases.','Check b == 0 before dividing.'],{stdin:'6 * 7'});
+
+const pDone=id=>!!(S.prac[id]&&S.prac[id].done);
+const PF={lv:'All',ty:'All'};
+const TY={write:'Write code',predict:'Predict output',fix:'Fix broken code',fill:'Fill in the blank'};
+NAV.splice(3,0,['practice','Practice']);
+V.practice=()=>{const list=PR.filter(p=>(PF.lv==='All'||p.lv===PF.lv)&&(PF.ty==='All'||p.type===PF.ty)),d=PR.filter(p=>pDone(p.id)).length;
+return`<h1>Practice</h1><p class=mu>Extra exercises for sections 22-31. ${d}/${PR.length} completed.</p>${bar(Math.round(d/PR.length*100))}
+<div class=row style="margin:14px 0"><select id=pl>${['All','Easy','Medium','Hard'].map(x=>`<option ${x===PF.lv?'selected':''}>${x}</option>`).join('')}</select><select id=pt><option value=All>All types</option>${Object.keys(TY).map(k=>`<option value=${k} ${k===PF.ty?'selected':''}>${TY[k]}</option>`).join('')}</select></div>
+${list.map(p=>`<div class=card style="margin-bottom:10px"><div class=row style="justify-content:space-between"><div><b>${pDone(p.id)?'✅ ':''}${p.t}</b><br><span class=tag>${p.lv}</span><span class=tag>${TY[p.type]}</span><span class=tag>${MODS[p.m]}</span></div><a class="b ${pDone(p.id)?'':'y'}" href="#prac/${p.id}">${pDone(p.id)?'Revisit':'Start'}</a></div></div>`).join('')||'<p class=mu>No exercises match.</p>'}`};
+V.prac=id=>{const p=PR.find(x=>x.id===id);if(!p)return'<h1>Not found</h1><a class=b href="#practice">Back</a>';
+return`<p class=mu><a href="#practice" style="color:var(--p)">← Practice</a></p><h1>${p.t}</h1><div class=two><div class=card><span class=tag>${p.lv}</span><span class=tag>${TY[p.type]}</span><span class=tag>${MODS[p.m]}</span><h3>About</h3>${p.info}<h3>Requirements</h3><ul>${p.req.map(r=>`<li>${r}</li>`).join('')}</ul>${pDone(id)?'<div class="msg ok">✔ Completed</div>':''}</div><div id=w></div></div>`};
+{const o=mount;mount=function(){o();const[r,id]=(location.hash.slice(1)||'dash').split('/');
+if(r==='practice'){$('#pl').onchange=e=>{PF.lv=e.target.value;mount()};$('#pt').onchange=e=>{PF.ty=e.target.value;mount()}}
+if(r==='prac'||r==='practice'){const a=$('#side a[href="#practice"]');a&&a.classList.add('on')}
+if(r==='prac'){const p=PR.find(x=>x.id===id),w=$('#w');if(!p)return;
+const pass=()=>{if(!pDone(p.id)){S.prac[p.id]={done:1,d:Date.now()};log('Practice: '+p.t);save()}};
+if(p.type==='predict'){let hi=0;w.className='card';
+w.innerHTML=`<h3>Program</h3><pre class=code>${esc(p.start)}</pre><input class=w id=pa placeholder="What does it print?"><br><br><div class=row><button class="b p" id=pc>Check Answer</button><button class=b id=ph>Hint</button></div><div id=pm></div>`;
+const n=s=>s.trim().replace(/\s+/g,' '),m=(t,c)=>{$('#pm').innerHTML=`<div class="msg ${c}">${t}</div>`};
+$('#pc').onclick=()=>{if(n($('#pa').value)===p.answer){m('✔ Correct!','ok');pass()}else m('Not quite. '+esc(p.hints[Math.min(hi++,p.hints.length-1)]),'no')};
+$('#ph').onclick=()=>m('💡 '+esc(p.hints[Math.min(hi++,p.hints.length-1)]),'no')}
+else{const op={key:'prac_'+p.id,files:[{n:'main.cpp',c:S.code['prac_'+p.id]||p.start}],stdin:p.stdin,tests:p.tests,need:p.need,hints:p.hints,onPass:pass};ws(w,op);op.files[0].c=p.start}}}}
+/* ===== END UPDATE 2 ===== */
 </script></body></html>
