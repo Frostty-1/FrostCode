@@ -987,4 +987,141 @@ $('#mb').innerHTML=bar(msPct(p));$('#mc').textContent=msDone(p)+'/'+a.length;$('
 $('#ph').onclick=()=>{$('#pm').innerHTML='<div class="msg no">💡 '+esc(hs[Math.min(hi++,hs.length-1)])+'</div>'}}}
 checkAch()}}
 /* ===== END UPDATE 4 ===== */
+/* ===== UPDATE 5 (Stage 4): Visualizers (Code Explainer + Algorithm Visualizer) ===== */
+const EX=[];
+const mkS=()=>{const R=[],fr=[];return{R,fr,s:(l,t,o,h,ar)=>R.push({l,f:fr.map(x=>({f:x.f,v:{...x.v}})),h:h||[],ar:ar||[],t,o:o||''})}};
+const addEx=(n,full,gen)=>EX.push({n,full,code:full.split('\n'),steps:gen()});
+addEx('Variables and a loop',`#include <iostream>
+using namespace std;
+int main() {
+    int sum = 0;
+    for (int i = 1; i <= 3; i++) {
+        sum += i;
+    }
+    cout << sum << endl;
+    return 0;
+}`,()=>{const{R,fr,s}=mkS();fr.push({f:'main',v:{}});let sum=0;
+fr[0].v={sum};s(4,'Create the variable sum and store 0 in it.');
+for(let i=1;i<=3;i++){fr[0].v={sum,i};s(5,`i is ${i}. The check i <= 3 is true, so the loop body runs.`);sum+=i;fr[0].v={sum,i};s(6,`Add i to sum: sum is now ${sum}.`)}
+fr[0].v={sum,i:4};s(5,'i++ makes i equal 4. The check 4 <= 3 is false, so the loop stops.');
+fr[0].v={sum};s(8,`cout prints sum, which is ${sum}.`,String(sum));return R});
+addEx('Functions and the call stack',`#include <iostream>
+using namespace std;
+int fact(int n) {
+    if (n <= 1) return 1;
+    return n * fact(n - 1);
+}
+int main() {
+    int r = fact(3);
+    cout << r << endl;
+    return 0;
+}`,()=>{const{R,fr,s}=mkS();fr.push({f:'main',v:{r:'?'}});s(8,'main calls fact(3). A new frame for fact is pushed on top of the stack.');
+const f=n=>{fr.push({f:'fact',v:{n}});s(3,`fact(${n}) starts. This frame has its own n = ${n}.`);
+s(4,n<=1?`n is ${n}, so this is the base case: it will return 1.`:`n is ${n}, bigger than 1, so keep going.`);
+let r=1;if(n>1){s(5,`fact(${n}) calls fact(${n-1}) and waits for the answer.`);r=n*f(n-1)}
+s(n<=1?4:5,`fact(${n}) returns ${r}. Its frame is removed from the stack.`);fr.pop();return r};
+const r=f(3);fr[0].v={r};s(8,`The answer ${r} is stored in r.`);s(9,`cout prints r, which is ${r}.`,String(r));return R});
+addEx('Arrays and indexes',`#include <iostream>
+using namespace std;
+int main() {
+    int a[4] = {3, 8, 2, 6};
+    int best = a[0];
+    for (int i = 1; i < 4; i++) {
+        if (a[i] > best) best = a[i];
+    }
+    cout << best << endl;
+    return 0;
+}`,()=>{const{R,fr,s}=mkS(),a=[3,8,2,6];fr.push({f:'main',v:{}});const ar=i=>[{n:'a',v:a,i}];
+s(4,'Create an array of 4 numbers. Indexes start at 0.',null,[],ar(-1));
+let best=a[0];fr[0].v={best};s(5,`best starts as a[0], which is ${best}.`,null,[],ar(0));
+for(let i=1;i<4;i++){fr[0].v={best,i};s(6,`i is ${i}, so we look at a[${i}].`,null,[],ar(i));
+const up=a[i]>best;s(7,`Is a[${i}] = ${a[i]} bigger than best = ${best}? ${up?'Yes, so best changes.':'No, best stays.'}`,null,[],ar(i));
+if(up){best=a[i];fr[0].v={best,i};s(7,`best is now ${best}.`,null,[],ar(i))}}
+fr[0].v={best};s(9,`cout prints best, which is ${best}.`,String(best),[],ar(-1));return R});
+addEx('Pointers, stack and heap',`#include <iostream>
+using namespace std;
+int main() {
+    int x = 5;
+    int* p = &x;
+    *p = 7;
+    int* h = new int(9);
+    *h = *p + 1;
+    cout << x << " " << *h << endl;
+    delete h;
+    return 0;
+}`,()=>{const{R,fr,s}=mkS();fr.push({f:'main',v:{}});const v=fr[0].v,h=[{a:'0x900',v:'9',free:false}],cp=()=>h.map(o=>({...o}));
+v.x=5;s(4,'Create x on the stack and store 5. Pretend it lives at address 0x100.');
+v.p='0x100 (points to x)';s(5,'p stores the address of x (&x), so p points to x.');
+v.x=7;s(6,'*p = 7 follows the pointer to x and changes x to 7.');
+v.h='0x900 (points to heap)';s(7,'new makes a box on the heap holding 9. h stores its address.',null,cp());
+h[0].v='8';s(8,'*h = *p + 1 reads x through p (7), adds 1, and stores 8 in the heap box.',null,cp());
+s(9,'cout prints x and the heap value.','7 8',cp());
+h[0].free=true;v.h='0x900 (dangling!)';s(10,'delete gives the heap box back. h still holds the old address, so it is now dangling. Never use it again.','7 8',cp());return R});
+
+/* ----- algorithms ----- */
+const mk=a=>{const R=[],st={so:[]};return{R,st,p:(t,hi,sw,rg)=>R.push({a:[...a],hi,sw,so:[...st.so],rg,t})}};
+const A={
+bubble:a0=>{const a=[...a0],n=a.length,{R,st,p}=mk(a);p('Start. Bubble sort compares neighbours and swaps them when they are in the wrong order.');
+for(let i=0;i<n-1;i++){for(let j=0;j<n-1-i;j++){p(`Compare ${a[j]} and ${a[j+1]}.`,[j,j+1]);if(a[j]>a[j+1]){[a[j],a[j+1]]=[a[j+1],a[j]];p(`${a[j+1]} was bigger, so swap them.`,[],[j,j+1])}}
+st.so.push(n-1-i);p(`The biggest value of this pass, ${a[n-1-i]}, is now in its final place.`)}
+st.so.push(0);p('Sorted!');return R},
+selection:a0=>{const a=[...a0],n=a.length,{R,st,p}=mk(a);p('Start. Selection sort finds the smallest remaining value and puts it in place.');
+for(let i=0;i<n-1;i++){let m=i;p(`Position ${i}: assume ${a[m]} is the smallest so far.`,[m]);
+for(let j=i+1;j<n;j++){p(`Compare ${a[j]} with the smallest so far, ${a[m]}.`,[j,m]);if(a[j]<a[m]){m=j;p(`${a[m]} is smaller. It is the new smallest.`,[m])}}
+if(m!==i){[a[i],a[m]]=[a[m],a[i]];p(`Swap the smallest (${a[i]}) into position ${i}.`,[],[i,m])}else p(`${a[i]} is already in the right place.`,[i]);st.so.push(i)}
+st.so.push(n-1);p('Sorted!');return R},
+insertion:a0=>{const a=[...a0],n=a.length,{R,st,p}=mk(a);st.so=[0];p('Start. The first item alone counts as sorted. Insert the rest one at a time.');
+for(let i=1;i<n;i++){const key=a[i];let j=i-1;p(`Take ${key} and insert it into the sorted part on its left.`,[i]);
+while(j>=0&&a[j]>key){a[j+1]=a[j];p(`${a[j]} is bigger than ${key}, so shift it one place right.`,[],[j+1]);j--}
+a[j+1]=key;st.so=[...Array(i+1).keys()];p(`Place ${key} at position ${j+1}.`,[],[j+1])}
+p('Sorted!');return R},
+linear:(a,t)=>{const{R,st,p}=mk(a);p(`Look for ${t}, checking one item at a time from the left.`);
+for(let i=0;i<a.length;i++){p(`Is a[${i}] = ${a[i]} equal to ${t}?`,[i]);if(a[i]===t){st.so=[i];p(`Yes! Found ${t} at index ${i}.`);return R}}
+p(`Checked every item. ${t} is not in the list.`);return R},
+binary:(a0,t)=>{const a=[...a0].sort((x,y)=>x-y),{R,st,p}=mk(a);let lo=0,hi=a.length-1;p(`Binary search needs a sorted list, so your numbers were sorted first. Looking for ${t}.`,[],[],[lo,hi]);
+while(lo<=hi){const m=(lo+hi)>>1;p(`Search range is index ${lo} to ${hi}. The middle is index ${m}, value ${a[m]}.`,[m],[],[lo,hi]);
+if(a[m]===t){st.so=[m];p(`${a[m]} equals ${t}. Found at index ${m}!`,[],[],[lo,hi]);return R}
+if(a[m]<t){lo=m+1;p(`${a[m]} is smaller than ${t}, so ignore the left half.`,[],[],[lo,hi])}else{hi=m-1;p(`${a[m]} is bigger than ${t}, so ignore the right half.`,[],[],[lo,hi])}}
+p(`The range is empty, so ${t} is not in the list.`);return R},
+reverse:a0=>{const a=[...a0],{R,p}=mk(a);p('Start. Swap the two ends, then move both pointers inward.');
+for(let i=0,j=a.length-1;i<j;i++,j--){p(`Look at both ends: ${a[i]} and ${a[j]}.`,[i,j]);[a[i],a[j]]=[a[j],a[i]];p('Swap them.',[],[i,j])}
+p('Reversed!');return R},
+recursion:n=>{const R=[],fr=[];const f=k=>{fr.push(k);R.push({fr:[...fr],t:`fact(${k}) is called and pushed on the stack.`});let r=1;if(k>1)r=k*f(k-1);
+R.push({fr:[...fr],t:k>1?`fact(${k}) = ${k} x ${r/k} = ${r}. It returns ${r} and is removed from the stack.`:'Base case: fact(1) returns 1.'});fr.pop();return r};
+const res=f(n);R.push({fr:[],t:`Done. ${n}! = ${res}.`});return R}};
+const ALGS=[['bubble','Bubble sort'],['selection','Selection sort'],['insertion','Insertion sort'],['linear','Linear search'],['binary','Binary search'],['recursion','Recursion (factorial)'],['reverse','Reverse (two pointers)']];
+const AD={bubble:'Compares neighbours and swaps them when out of order. Simple but slow on big lists (about n² steps).',selection:'Finds the smallest remaining value and swaps it into place, one position at a time.',insertion:'Grows a sorted section on the left by inserting each new value where it belongs, like sorting cards in your hand.',linear:'Checks items one by one. Works on any list; up to n checks.',binary:'Halves the search range every step. Needs a sorted list; about log₂ n checks.',recursion:'A function calls itself on a smaller problem. Watch the call stack grow, then shrink as answers come back. Enter one number from 1 to 8.',reverse:'Swap the two ends, then move both pointers inward until they meet.'};
+
+/* ----- shared step player ----- */
+function player(el,steps,render){let i=0,pl=false;clearInterval(window._ptid);
+el.innerHTML=`<div class=row><button class=b id=pv>◀ Prev</button><button class="b y" id=pp>▶ Play</button><button class=b id=pn>Next ▶</button><button class=b id=pr>Reset</button><input type=range id=ps min=0 max=${steps.length-1} value=0 style="flex:1;min-width:120px"><span class=mu id=pc2></span></div><div id=pv2 style="margin-top:12px"></div>`;
+const go=n=>{i=Math.max(0,Math.min(steps.length-1,n));$('#ps',el).value=i;$('#pc2',el).textContent='Step '+(i+1)+'/'+steps.length;render(steps[i],$('#pv2',el))};
+const stop=()=>{pl=false;clearInterval(window._ptid);$('#pp',el).textContent='▶ Play'};
+$('#pp',el).onclick=()=>{if(pl){stop();return}if(i>=steps.length-1)go(0);pl=true;$('#pp',el).textContent='⏸ Pause';window._ptid=setInterval(()=>{if(i>=steps.length-1){stop();return}go(i+1)},1100)};
+$('#pn',el).onclick=()=>{stop();go(i+1)};$('#pv',el).onclick=()=>{stop();go(i-1)};$('#pr',el).onclick=()=>{stop();go(0)};$('#ps',el).oninput=e=>{stop();go(+e.target.value)};go(0)}
+const rEx=(s,b)=>{const e=EX[VX.ex];b.innerHTML=`<div class=two><div><pre class=code>${e.code.map((c,n)=>`<div style="padding:0 6px;border-radius:4px;${n+1===s.l?'background:#3a3410;color:var(--y)':''}"><span class=mu>${String(n+1).padStart(2,' ')}</span>  ${esc(c)}</div>`).join('')}</pre><div class="msg no">${esc(s.t)}</div>${s.o?`<h3>Output</h3><pre class=code>${esc(s.o)}</pre>`:''}</div>
+<div><h3>Stack (newest on top)</h3>${[...s.f].reverse().map((f,k)=>`<div class=card style="margin:6px 0;padding:10px;${k===0?'border-color:var(--y)':''}"><b>${f.f}()</b>${Object.entries(f.v).map(([n,v])=>`<div class=row style="justify-content:space-between"><span>${n}</span><code>${esc(v)}</code></div>`).join('')||'<span class=mu> no variables yet</span>'}</div>`).join('')}
+${s.ar.map(a=>`<h3>Array ${a.n}</h3><div class=row>${a.v.map((x,k)=>`<div style="min-width:42px;text-align:center;border:1px solid ${k===a.i?'var(--y)':'var(--bd)'};border-radius:6px;padding:4px;${k===a.i?'background:#3a3410':''}"><div>${x}</div><div class=mu style="font-size:11px">[${k}]</div></div>`).join('')}</div>`).join('')}
+${s.h.length?'<h3>Heap</h3>'+s.h.map(h=>`<div class=card style="margin:6px 0;padding:10px;${h.free?'opacity:.5':''}"><code>${h.a}</code> → <b>${h.v}</b> ${h.free?'<span class=mu>(freed)</span>':''}</div>`).join(''):''}</div></div>`};
+const rBar=(s,b)=>{const mx=Math.max(...s.a,1);b.innerHTML=`<div style="display:flex;gap:4px;align-items:flex-end;height:190px">${s.a.map((v,k)=>{const c=s.sw&&s.sw.includes(k)?'var(--p)':s.hi&&s.hi.includes(k)?'var(--y)':s.so&&s.so.includes(k)?'#53D8A0':'#4b5163',dim=s.rg&&(k<s.rg[0]||k>s.rg[1]);
+return`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;opacity:${dim?.25:1}"><span class=mu style="font-size:12px">${v}</span><div style="width:100%;height:${Math.max(6,v/mx*80)}%;background:${c};border-radius:3px 3px 0 0"></div><span class=mu style="font-size:11px">${k}</span></div>`}).join('')}</div><div class="msg no" style="margin-top:12px">${esc(s.t)}</div><div class=mu>🟨 compared / examined · 🟪 swapped or moved · 🟩 sorted or found</div>`};
+const rRec=(s,b)=>{b.innerHTML=`<h3>Call stack (newest on top)</h3>${[...s.fr].reverse().map((k,i)=>`<div class=card style="margin:6px 0;padding:10px;${i===0?'border-color:var(--y)':''}"><b>fact(${k})</b></div>`).join('')||'<p class=mu>The stack is empty.</p>'}<div class="msg no">${esc(s.t)}</div>`};
+
+/* ----- page ----- */
+const VX={ex:0},VA={alg:'bubble',input:'5, 2, 9, 1, 7, 3',t:'7'};
+const parseN=s=>{const a=s.split(/[\s,]+/).filter(Boolean).map(Number);return a.length>=1&&a.length<=15&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=99)?a:null};
+V.visual=tab=>{const al=tab==='algo';
+return`<h1>Visualizers</h1><div class=row style="margin-bottom:14px"><a class="b ${al?'':'y'}" href="#visual/explain">Code Explainer</a><a class="b ${al?'y':''}" href="#visual/algo">Algorithm Visualizer</a></div>`+(al?
+`<p class=mu>Change the numbers and watch each algorithm run step by step.</p><div class=card><div class=row><select id=al>${ALGS.map(a=>`<option value=${a[0]} ${a[0]===VA.alg?'selected':''}>${a[1]}</option>`).join('')}</select><input id=ai value="${esc(VA.input)}" style="flex:1;min-width:160px" placeholder="numbers, e.g. 5, 2, 9"><input id=at value="${esc(VA.t)}" size=4 placeholder="target"><button class=b id=ar>Random</button><button class="b y" id=ag>Run</button></div><div id=ae style="color:#FF626B;margin-top:8px"></div><p class=mu id=ad style="margin:8px 0 0"></p></div><div id=ap></div>`:
+`<p class=mu>Step through real C++ programs and watch the variables, stack and heap change. These are guided walkthroughs of fixed example programs, not a debugger for your own code.</p><div class=row style="margin-bottom:12px"><select id=xs>${EX.map((e,i)=>`<option value=${i} ${i===VX.ex?'selected':''}>${e.n}</option>`).join('')}</select><button class=b id=xo>Run this program in the Playground</button></div><div id=xp></div>`)};
+const runAlgo=()=>{const e=$('#ae'),a=parseN($('#ai').value);VA.alg=$('#al').value;VA.input=$('#ai').value;VA.t=$('#at').value;
+if(!a){e.textContent='Enter 1 to 15 whole numbers between 0 and 99, separated by commas or spaces.';return}
+let steps;if(VA.alg==='recursion'){if(a.length!==1||a[0]<1||a[0]>8){e.textContent='For recursion, enter a single number from 1 to 8.';return}steps=A.recursion(a[0])}
+else{const t=+VA.t;if((VA.alg==='linear'||VA.alg==='binary')&&(VA.t.trim()===''||!Number.isInteger(t))){e.textContent='Enter a whole number to search for.';return}steps=A[VA.alg](a,t)}
+e.textContent='';$('#ad').textContent=AD[VA.alg];player($('#ap'),steps,VA.alg==='recursion'?rRec:rBar)};
+NAV.splice(NAV.findIndex(x=>x[0]==='gloss'),0,['visual','Visualizers']);
+{const o=mount;mount=function(){clearInterval(window._ptid);o();const[r,id]=(location.hash.slice(1)||'dash').split('/');
+if(r==='visual'){if(id==='algo'){$('#ag').onclick=runAlgo;$('#al').onchange=runAlgo;$('#ar').onclick=()=>{$('#ai').value=[...Array(8)].map(()=>1+Math.floor(Math.random()*99)).join(', ');runAlgo()};runAlgo()}
+else{const init=()=>player($('#xp'),EX[VX.ex].steps,rEx);$('#xs').onchange=e=>{VX.ex=+e.target.value;init()};$('#xo').onclick=()=>{S.code.play=EX[VX.ex].full;save();location.hash='play'};init()}}}}
+/* ===== END UPDATE 5 ===== */
 </script></body></html>
