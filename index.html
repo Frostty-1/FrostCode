@@ -1124,4 +1124,88 @@ NAV.splice(NAV.findIndex(x=>x[0]==='gloss'),0,['visual','Visualizers']);
 if(r==='visual'){if(id==='algo'){$('#ag').onclick=runAlgo;$('#al').onchange=runAlgo;$('#ar').onclick=()=>{$('#ai').value=[...Array(8)].map(()=>1+Math.floor(Math.random()*99)).join(', ');runAlgo()};runAlgo()}
 else{const init=()=>player($('#xp'),EX[VX.ex].steps,rEx);$('#xs').onchange=e=>{VX.ex=+e.target.value;init()};$('#xo').onclick=()=>{S.code.play=EX[VX.ex].full;save();location.hash='play'};init()}}}}
 /* ===== END UPDATE 5 ===== */
+/* ===== UPDATE 6 (Stage 5): Simulated Computer + Learning Pathways ===== */
+const HL='background:#3a3410;color:var(--y)',COL=['var(--y)','var(--p)','#53D8A0'];
+const PROGS=[
+{n:'Adding two numbers',cpp:['int a = 5;','int b = 3;','int c = a + b;'],vars:['a','b','c'],ptr:[],ins:[['LDI','A',5,0],['ST','a','A',0],['LDI','A',3,1],['ST','b','A',1],['LD','A','a',2],['LD','B','b',2],['ADD','A','B',2],['ST','c','A',2],['HALT',null,null,-1]]},
+{n:'A loop',cpp:['int sum = 0;','int i = 3;','while (i != 0) {','    sum = sum + i;','    i = i - 1;','}'],vars:['sum','i'],ptr:[],ins:[['LDI','A',0,0],['ST','sum','A',0],['LDI','A',3,1],['ST','i','A',1],['LD','A','i',2],['JNZ','A',7,2],['JMP',16,null,2],['LD','A','sum',3],['LD','B','i',3],['ADD','A','B',3],['ST','sum','A',3],['LD','A','i',4],['LDI','B',1,4],['SUB','A','B',4],['ST','i','A',4],['JMP',4,null,5],['HALT',null,null,-1]]},
+{n:'Pointers and the heap',cpp:['int x = 5;','int* p = &x;','*p = 7;','int* h = new int(0);','*h = *p + 1;','delete h;'],vars:['x','p','h'],ptr:['p','h'],ins:[['LDI','A',5,0],['ST','x','A',0],['LDI','A','&x',1],['ST','p','A',1],['LDI','A',7,2],['STP','p','A',2],['ALLOC','A',null,3],['ST','h','A',3],['LDP','A','p',4],['LDI','B',1,4],['ADD','A','B',4],['STP','h','A',4],['FREE','h',null,5],['HALT',null,null,-1]]}];
+const fmtI=x=>x[0]+(x[1]!=null?' '+x[1]:'')+(x[2]!=null?', '+x[2]:'');
+const runVM=P=>{const mem=Array(16).fill(null),al=Array(16).fill(false),fr=Array(16).fill(false),adr={},reg={A:0,B:0},R=[];P.vars.forEach((v,i)=>adr[v]=i);let pc=0;
+const val=y=>typeof y==='string'&&y[0]==='&'?adr[y.slice(1)]:y;
+const snap=(ph,t,hot,alu,done)=>{const x=P.ins[pc];R.push({pc,ph,ir:fmtI(x),A:reg.A,B:reg.B,mem:[...mem],fr:[...fr],cl:x[3],t,hot:hot||{r:[],w:[]},alu:!!alu,done:!!done})};
+for(let n=0;n<200;n++){const x=P.ins[pc],[op,a,b]=x;snap('Fetch',`Fetch: the CPU reads instruction ${pc} (${fmtI(x)}) from program memory into its instruction register.`);
+let np=pc+1,t,hot={r:[],w:[]},alu=false,done=false;
+switch(op){
+case 'LDI':{const v=val(b);reg[a]=v;t=`Put the number ${v} straight into register ${a}.`;break}
+case 'LD':{const ad=adr[b];reg[a]=mem[ad];hot.r=[ad];t=`Copy the value ${mem[ad]} from memory address ${ad} (${b}) into register ${a}.`;break}
+case 'ST':{const ad=adr[a];mem[ad]=reg[b];hot.w=[ad];t=`Copy register ${b} (${reg[b]}) into memory address ${ad} (${a}).`;break}
+case 'ADD':case 'SUB':{const o=reg[a],q=reg[b],ad=op==='ADD';reg[a]=ad?o+q:o-q;alu=true;t=`The ALU ${ad?'adds':'subtracts'}: ${o} ${ad?'+':'-'} ${q} = ${reg[a]}. The result goes into register ${a}.`;break}
+case 'JNZ':{const j=reg[a]!==0;if(j)np=b;t=`Register ${a} is ${reg[a]}, so ${j?'jump to instruction '+b:'do not jump; continue with the next instruction'}.`;break}
+case 'JMP':np=a;t=`Jump to instruction ${a}.`;break;
+case 'LDP':{const ad=mem[adr[b]];reg[a]=mem[ad];hot.r=[adr[b],ad];t=`Follow the pointer ${b}: it holds address ${ad}. Copy the value there (${mem[ad]}) into register ${a}.`;break}
+case 'STP':{const ad=mem[adr[a]];mem[ad]=reg[b];hot.r=[adr[a]];hot.w=[ad];t=`Follow the pointer ${a}: it holds address ${ad}. Store register ${b} (${reg[b]}) at that address.`;break}
+case 'ALLOC':{let ad=8;while(al[ad])ad++;al[ad]=true;fr[ad]=false;mem[ad]=0;reg[a]=ad;hot.w=[ad];t=`new asks the memory manager for a free heap cell. It gets address ${ad}, which goes into register ${a}.`;break}
+case 'FREE':{const ad=mem[adr[a]];fr[ad]=true;al[ad]=false;hot.r=[adr[a]];t=`delete hands heap address ${ad} back. The pointer ${a} still holds ${ad}, so it is now dangling.`;break}
+default:done=true;t='HALT: the program is finished and the CPU stops.'}
+snap('Execute',t,hot,alu,done);if(done)break;pc=np}
+return R};
+const VMS=PROGS.map(runVM),VC={p:0};
+const sched=(bu,q)=>{const R=[],rem=[...bu],fin=[],g=[],qu=bu.map((_,i)=>i);let t=0,cs=0;
+const sn=tx=>R.push({t,qu:[...qu],rem:[...rem],g:[...g],fin:[...fin],tx});
+sn(`All ${bu.length} processes are ready. The scheduler gives each one a turn of at most ${q} time units (round-robin).`);
+while(qu.length){const p=qu.shift(),u=Math.min(q,rem[p]);t+=u;rem[p]-=u;g.push({p,u});cs++;
+if(rem[p]>0){qu.push(p);sn(`P${p+1} ran for ${u} and still needs ${rem[p]}. It goes to the back of the queue (a context switch).`)}else{fin[p]=t;sn(`P${p+1} ran for ${u} and finished at time ${t}.`)}}
+const tw=bu.map((b,i)=>fin[i]-b);sn(`All done at time ${t}. Average waiting time: ${(tw.reduce((a,b)=>a+b,0)/bu.length).toFixed(1)}. Context switches: ${cs}.`);return R};
+const rVM=(s,b)=>{const P=PROGS[VC.p],pt=P.ptr.map(n=>s.mem[P.vars.indexOf(n)]).filter(v=>v!==null);
+const cell=a=>{const v=s.mem[a],nm=P.vars[a],isP=nm&&P.ptr.includes(nm);return`<div style="border:1px solid ${s.hot.r.includes(a)?'var(--y)':pt.includes(a)?'var(--p)':'var(--bd)'};background:${s.hot.w.includes(a)?'#3a3410':'transparent'};opacity:${s.fr[a]?.45:1};border-radius:6px;padding:6px;text-align:center"><div class=mu style="font-size:11px">${a} ${nm?esc(nm):a>=8?'heap':''}${s.fr[a]?' (freed)':''}</div><div>${v===null?'–':isP?'→ '+v:v}</div></div>`};
+const grid=(a,z)=>`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${[...Array(z-a).keys()].map(k=>cell(a+k)).join('')}</div>`;
+b.innerHTML=`<div class=two><div><h3>C++ source</h3><pre class=code>${P.cpp.map((c,i)=>`<div style="padding:0 6px;border-radius:4px;${i===s.cl?HL:''}">${esc(c)}</div>`).join('')}</pre><h3>Machine instructions</h3><pre class=code>${P.ins.map((x,i)=>`<div style="padding:0 6px;border-radius:4px;${i===s.pc&&!s.done?HL:''}"><span class=mu>${String(i).padStart(2,' ')}</span> ${esc(fmtI(x))}</div>`).join('')}</pre></div>
+<div><div class=card style="padding:12px"><h3 style="margin-top:0">CPU</h3><div class=row><code>PC = ${s.pc}</code><code>Stage: ${s.ph}</code><code>IR: ${esc(s.ir)}</code></div><div class=row style="margin-top:8px"><code style="${s.alu?'color:var(--y)':''}">ALU</code><code>A = ${s.A}</code><code>B = ${s.B}</code></div></div>
+<div class="msg no">${esc(s.t)}</div><h3>Memory: stack (addresses 0-7)</h3>${grid(0,8)}<h3>Memory: heap (addresses 8-15)</h3>${grid(8,16)}<p class=mu>Yellow outline: read. Yellow fill: written. Purple outline: a pointer points here.</p></div></div>`};
+const rSch=(s,b)=>{b.innerHTML=`<h3>Timeline (time ${s.t})</h3><div style="display:flex;gap:2px;min-height:34px">${s.g.map(x=>`<div style="flex:${x.u};background:${COL[x.p]};color:#111;text-align:center;padding:6px 0;border-radius:3px;min-width:24px">P${x.p+1}</div>`).join('')||'<span class=mu>Nothing has run yet.</span>'}</div>
+<h3>Ready queue</h3><div class=row>${s.qu.map(p=>`<span class=tag style="border:1px solid ${COL[p]}">P${p+1} (needs ${s.rem[p]})</span>`).join('')||'<span class=mu>empty</span>'}</div>
+<h3>Processes</h3>${s.rem.map((r,p)=>`<div class=row style="justify-content:space-between"><span style="color:${COL[p]}">P${p+1}</span><span class=mu>${s.fin[p]!==undefined?'finished at time '+s.fin[p]:'remaining '+r}</span></div>`).join('')}<div class="msg no">${esc(s.tx)}</div>`};
+V.computer=tab=>{const pr=tab==='proc';
+return`<h1>Visualizers</h1><div class=row style="margin-bottom:14px"><a class=b href="#visual/explain">Code Explainer</a><a class=b href="#visual/algo">Algorithm Visualizer</a><a class="b y" href="#computer/cpu">Simulated Computer</a></div>
+<div class=row style="margin-bottom:12px"><a class="b ${pr?'':'y'}" href="#computer/cpu">CPU and memory</a><a class="b ${pr?'y':''}" href="#computer/proc">Processes</a></div>
+<p class=mu>An educational model: a toy CPU with two registers and a tiny instruction set. It explains the ideas behind how programs run, not your computer's real hardware. Real CPUs and operating systems are far more complex.</p>`+(pr?
+`<div class=card><div class=row><span>Burst times (1-9):</span><input id=b1 value=5 size=2><input id=b2 value=3 size=2><input id=b3 value=2 size=2><span>Time slice (1-5):</span><input id=bq value=2 size=2><button class="b y" id=bg>Run</button></div><div id=be style="color:#FF626B;margin-top:8px"></div><p class=mu style="margin:8px 0 0">Each process needs some CPU time. The scheduler shares the CPU by giving each a short turn, one after another.</p></div><div id=bp></div>`:
+`<div class=row style="margin-bottom:12px"><select id=cs>${PROGS.map((p,i)=>`<option value=${i} ${i===VC.p?'selected':''}>${p.n}</option>`).join('')}</select></div><div id=cp></div>`)};
+{const ov=V.visual;V.visual=t=>ov(t).replace('Algorithm Visualizer</a></div>','Algorithm Visualizer</a><a class=b href="#computer/cpu">Simulated Computer</a></div>')}
+
+/* ----- learning pathways ----- */
+const li=id=>({t:()=>'Lesson: '+(L.find(x=>x.id===id)||{t:id}).t,d:()=>!!S.done[id],h:'lesson/'+id});
+const pri=id=>({t:()=>'Practice: '+PR.find(x=>x.id===id).t,d:()=>pDone(id),h:'prac/'+id});
+const seen=(k,t,h)=>({t:()=>t,d:()=>!!(S.seen&&S.seen[k]),h});
+const cnt=(t,f,n,h)=>({t:()=>`${t} (${Math.min(f(),n)}/${n})`,d:()=>f()>=n,h});
+const PW=[
+{id:'fund',n:'C++ Fundamentals',d:'Variables, decisions, loops, functions and lists.',pre:[],items:[li('l0'),li('l1'),li('l2'),li('l3'),cnt('Complete Beginner projects',()=>lvDone('Beginner'),2,'projects'),cnt('Fix bugs in the Debugging Lab',nBug,2,'debuglab')]},
+{id:'adv',n:'Advanced C++',d:'Classes, pointers, memory, templates, the STL and file data.',pre:['fund'],items:['l4','l5','l6','m8_0','m9_0','m10_0','m11_0','m12_0','m13_0','m14_0'].map(li)},
+{id:'game',n:'Game Development',d:'Game loops, state, physics and collisions. The raylib projects run on your own computer.',pre:['fund'],items:[li('l7'),li('m15_0'),li('m16_0'),pri('s30a'),cnt('Complete a Graphics project',()=>lvDone('Graphics'),1,'projects')]},
+{id:'dsa',n:'Data Structures and Algorithms',d:'Maps, sets, sorting, searching and recursion.',pre:['fund'],items:[li('l3'),li('m8_0'),li('m12_0'),pri('s22b'),pri('s26a'),pri('s26b'),seen('algo','Use the Algorithm Visualizer','visual/algo'),cnt('Complete daily challenges',()=>Object.values(S.dc||{}).filter(x=>x.done).length,3,'challenge')]},
+{id:'cs',n:'Computer Science Fundamentals',d:'How programs run: memory, the CPU, processes and the call stack.',pre:['fund'],items:[li('l5'),li('m11_0'),seen('explain','Try the Code Explainer','visual/explain'),seen('cpu','Step through the Simulated Computer','computer/cpu'),seen('proc','Explore the process scheduler','computer/proc')]},
+{id:'se',n:'Software Engineering',d:'Debugging, structure, architecture and finishing real projects.',pre:['adv'],items:[li('l6'),li('m14_0'),li('m15_0'),li('m17_0'),cnt('Fix bugs in the Debugging Lab',nBug,5,'debuglab'),cnt('Complete projects',projN,2,'projects')]},
+{id:'linux',n:'Linux Development',soon:'Needs lessons on the shell, g++ and make in a real Linux terminal. A browser-only site cannot provide one, so this needs a backend sandbox.'},
+{id:'net',n:'Networking',soon:'Needs sockets lessons and a real network environment. Browsers cannot run C++ sockets, so this needs a backend sandbox.'},
+{id:'gfx',n:'Computer Graphics',soon:'Needs rendering lessons that run graphics code. A browser C++ compiler cannot open a window, so this needs WebAssembly or a local raylib/OpenGL setup.'}];
+const pwDone=p=>!!p.items&&p.items.every(i=>i.d()),pwN=p=>p.items.filter(i=>i.d()).length,pwOpen=p=>!!p.items&&p.pre.every(id=>pwDone(PW.find(x=>x.id===id)));
+ACH.push(['path1','Pathfinder','Complete a learning pathway',()=>PW.some(pwDone),()=>'0/1']);
+V.pathways=()=>`<h1>Learning Pathways</h1><p class=mu>Optional tracks after the main course. Each pathway tracks your real progress, and some unlock only after a prerequisite pathway is complete.</p>`+PW.map(p=>{
+if(p.soon)return`<div class=card style="opacity:.6"><b>🚧 ${p.n}</b> <span class=tag>Not available yet</span><p class=mu style="margin:6px 0 0">${p.soon}</p></div>`;
+const open=pwOpen(p),n=pwN(p),pct=Math.round(n/p.items.length*100);
+return`<div class=card style="${open?'':'opacity:.65'}"><div class=row style="justify-content:space-between"><b>${pwDone(p)?'✅':open?'🧭':'🔒'} ${p.n}</b><span class=mu>${n}/${p.items.length}</span></div><p class=mu style="margin:4px 0 8px">${p.d}</p>${bar(pct)}
+<p style="margin:8px 0 0">${p.pre.length?'Prerequisite: '+p.pre.map(id=>{const q=PW.find(x=>x.id===id);return`<span class=tag>${pwDone(q)?'✔ ':''}${q.n}</span>`}).join(''):'<span class=mu>No prerequisites</span>'}</p>
+<details style="margin-top:8px"${open?' open':''}><summary style="cursor:pointer;color:var(--y)">${open?'Steps':'Steps (finish the prerequisite to unlock)'}</summary>${p.items.map(i=>`<div class=lesson><span>${i.d()?'✅':'⬜'} ${esc(i.t())}</span>${open?`<a class=b href="#${i.h}">${i.d()?'Revisit':'Open'}</a>`:''}</div>`).join('')}</details></div>`}).join('');
+NAV.splice(NAV.findIndex(x=>x[0]==='visual'),0,['pathways','Pathways']);
+
+{const o=mount;mount=function(){clearInterval(window._ptid);o();const[r,id]=(location.hash.slice(1)||'dash').split('/');S.seen=S.seen||{};
+if(r==='visual'){S.seen[id==='algo'?'algo':'explain']=1;save()}
+if(r==='computer'){const pr=id==='proc';S.seen[pr?'proc':'cpu']=1;save();const a=$('#side a[href="#visual"]');if(a)a.classList.add('on');
+if(pr){const run=()=>{const bu=['#b1','#b2','#b3'].map(k=>+$(k).value),q=+$('#bq').value,e=$('#be');
+if(!bu.every(x=>Number.isInteger(x)&&x>=1&&x<=9)||!Number.isInteger(q)||q<1||q>5){e.textContent='Burst times must be whole numbers 1-9 and the time slice 1-5.';return}
+e.textContent='';player($('#bp'),sched(bu,q),rSch)};$('#bg').onclick=run;run()}
+else{const init=()=>player($('#cp'),VMS[VC.p],rVM);$('#cs').onchange=e=>{VC.p=+e.target.value;init()};init()}}
+checkAch()}}
+/* ===== END UPDATE 6 ===== */
 </script></body></html>
