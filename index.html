@@ -1208,4 +1208,64 @@ e.textContent='';player($('#bp'),sched(bu,q),rSch)};$('#bg').onclick=run;run()}
 else{const init=()=>player($('#cp'),VMS[VC.p],rVM);$('#cs').onchange=e=>{VC.p=+e.target.value;init()};init()}}
 checkAch()}}
 /* ===== END UPDATE 6 ===== */
+/* ===== UPDATE 7 (FrostCode Stage 1): rebrand, permanent theme, session timer ===== */
+/* NOTE: the browser storage key stays 'cpplab' on purpose so all existing progress is kept. */
+document.title='FrostCode - Learn to code by building';
+{const st=document.createElement('style');st.textContent=`
+:root{--bg:#070a13;--bg2:#0d1424;--ed:#060911;--bd:#1b2a4a;--y:#4f8dff;--p:#ef4444;--tx:#e6ecfa;--mu:#8a98b8}
+aside a.on{box-shadow:inset 3px 0 0 #ef4444;color:#7fb0ff}
+.b.y{color:#fff}.b.p{color:#fff}.b:hover{border-color:#4f8dff}
+.bar0 i{background:linear-gradient(90deg,#4f8dff,#ef4444)}
+.tag{color:#9cc2ff;background:#12203f}h3{color:#7fb0ff}
+a[style*="var(--p)"]{color:#7fb0ff!important}
+[style*="3a3410"]{background:#12274d!important;color:#9cc2ff!important}
+.msg.no{border-color:#4f8dff;color:#9cc2ff}
+.logo{display:flex;align-items:center;gap:8px}
+#ftimer{position:fixed;top:8px;left:8px;z-index:100;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#0b1327;border:1px solid #1d3a73;border-left:3px solid #ef4444;border-radius:8px;font:600 15px ui-monospace,Consolas,monospace;color:#e6ecfa;box-shadow:0 2px 12px #0009}
+#ftimer .d{width:8px;height:8px;border-radius:50%;background:#ef4444;animation:ftp 1.4s infinite}
+#ftimer.paused{border-color:#2a3350;border-left-color:#8a98b8;color:#8a98b8}
+#ftimer.paused .d{animation:none;background:#8a98b8}
+.ftb{background:#12203f;color:#e6ecfa;border:1px solid #1d3a73;border-radius:5px;padding:2px 8px;cursor:pointer;font:inherit;font-size:13px}
+.ftb:hover{border-color:#4f8dff}
+body.hasT aside{padding-top:62px}
+@media(max-width:860px){body.hasT #app{padding-top:54px}body.hasT aside{padding-top:10px}}
+@keyframes ftp{50%{opacity:.3}}`;document.head.appendChild(st)}
+
+/* ----- rename everything visible ----- */
+L.forEach(l=>['t','why','an','code','task','start'].forEach(k=>{if(typeof l[k]==='string')l[k]=l[k].replace(/CppLab/g,'FrostCode')}));
+{const l=L.find(x=>x.id==='l6');if(l)l.tests=[{in:'',re:/Hello, (FrostCode|CppLab)!/}]}
+Object.keys(V).forEach(k=>{const f=V[k];if(typeof f==='function')V[k]=(...a)=>String(f(...a)).replace(/CppLab/g,'FrostCode')});
+const LOGO='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6" stroke="#ef4444"/><path d="M15 6l6 6-6 6" stroke="#4f8dff"/></svg><span style="font-size:21px;font-weight:700;letter-spacing:-.3px"><span style="color:#ef4444">Frost</span><span style="color:#4f8dff">Code</span></span>';
+
+/* ----- session timer (one global widget, state saved in S.timer) ----- */
+const FT={n:0,st:()=>S.timer||(S.timer={state:'idle',acc:0,seg:0,beat:0}),
+el(){const t=FT.st();return t.acc+(t.state==='running'?Date.now()-t.seg:0)},
+fmt(ms){const s=Math.floor(ms/1000);return[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')},
+start(){const t=FT.st();t.state='running';t.acc=0;t.seg=Date.now();t.beat=Date.now();save();FT.draw();FT.sync()},
+pause(){const t=FT.st();if(t.state!=='running')return;t.acc+=Date.now()-t.seg;t.state='paused';save();FT.draw()},
+resume(){const t=FT.st();if(t.state!=='paused')return;t.seg=Date.now();t.beat=Date.now();t.state='running';save();FT.draw()},
+stop(){const t=FT.st();if(t.state==='idle')return;const ms=FT.el();S.sessions=S.sessions||[];S.sessions.unshift({d:Date.now(),secs:Math.round(ms/1000)});S.sessions=S.sessions.slice(0,50);t.state='idle';t.acc=0;save();FT.draw();FT.sync();toast('⏱ Session saved: '+FT.fmt(ms))},
+tick(){const e=document.getElementById('ftt');if(e)e.textContent=FT.fmt(FT.el())},
+draw(){let e=document.getElementById('ftimer');const t=FT.st(),on=t.state==='running'||t.state==='paused';document.body.classList.toggle('hasT',on);
+if(!on){if(e)e.style.display='none';return}
+if(!e){e=document.createElement('div');e.id='ftimer';e.innerHTML='<span class=d></span><span id=ftt></span><button class=ftb id=ftp></button><button class=ftb id=fts title="Stop and save">■</button>';document.body.appendChild(e);
+document.getElementById('ftp').onclick=()=>FT.st().state==='running'?FT.pause():FT.resume();document.getElementById('fts').onclick=()=>FT.stop()}
+e.style.display='flex';e.className=t.state;const p=document.getElementById('ftp');p.textContent=t.state==='running'?'⏸':'▶';p.title=t.state==='running'?'Pause':'Resume';FT.tick()},
+sync(){const s=document.getElementById('side');if(!s)return;let b=document.getElementById('fstart');const idle=FT.st().state==='idle';
+if(idle&&!b){b=document.createElement('button');b.id='fstart';b.className='b y';b.style.cssText='width:100%;margin:0 0 12px';b.textContent='▶ Start session';b.onclick=()=>FT.start();s.insertBefore(b,s.children[1]||null)}else if(!idle&&b)b.remove()},
+init(){const t=FT.st();if(t.state==='running'&&Date.now()-t.beat>300000){t.acc+=Math.max(0,t.beat-t.seg);t.state='paused';save();setTimeout(()=>toast('⏱ Session paused automatically while you were away.'),500)}
+else if(t.state==='running')t.beat=Date.now();FT.draw()}};
+if(!window._ftInit){window._ftInit=1;FT.init();
+setInterval(()=>{const t=FT.st();if(t.state==='running'){t.beat=Date.now();FT.tick();if(++FT.n%5===0)save()}},1000);
+addEventListener('pagehide',()=>{const t=FT.st();if(t.state==='running')t.beat=Date.now();save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){const t=FT.st();if(t.state==='running')t.beat=Date.now();save()}})}
+
+/* ----- mount hook: logo, title, timer button, editor background ----- */
+{const o=mount;mount=function(){
+if(window.monaco&&monaco.editor&&monaco.editor.defineTheme&&!FT.th){FT.th=1;monaco.editor.defineTheme('cpplab',{base:'vs-dark',inherit:true,rules:[
+{token:'preproc',foreground:'FACC15'},{token:'ctrl',foreground:'FF626B'},{token:'type',foreground:'FFA657'},{token:'string',foreground:'A5D6FF'},{token:'num',foreground:'B7A1FF'},{token:'func',foreground:'53D8A0'},{token:'comment',foreground:'7F8795'},{token:'ident',foreground:'D1D5DB'},
+{token:'keyword',foreground:'FF626B'},{token:'number',foreground:'B7A1FF'},{token:'identifier',foreground:'D1D5DB'},{token:'',foreground:'D1D5DB'}],
+colors:{'editor.background':'#060911','editor.foreground':'#D1D5DB','editorLineNumber.foreground':'#4a5878','editor.lineHighlightBackground':'#0b1224'}})}
+o();document.title='FrostCode - Learn to code by building';const lg=document.querySelector('#side .logo');if(lg)lg.innerHTML=LOGO;FT.sync();FT.draw()}}
+/* ===== END UPDATE 7 ===== */
 </script></body></html>
