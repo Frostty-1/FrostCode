@@ -312,7 +312,7 @@ addEventListener('hashchange',route);
 /* ===== UPDATE 1: multiple lessons per module + Reset fix ===== */
 L.forEach((l,i)=>{if(l.m===undefined)l.m=i});
 function addLessons(m,list){list.forEach((x,n)=>{x.m=m;x.id='m'+m+'_'+n;L.push(x)});L.sort((a,b)=>a.m-b.m)}
-const curIdx=()=>{const i=L.findIndex(l=>!S.done[l.id]);return i<0?L.length-1:i};
+const curIdx=()=>FCV.currentIndex(S,L);
 const modPct=m=>{const a=L.filter(l=>l.m===m);return a.length?Math.round(a.filter(l=>S.done[l.id]).length/a.length*100):0};
 const modOpen=m=>L.some(l=>l.m===m&&unlocked(L.indexOf(l)));
 const firstL=m=>L.find(l=>l.m===m&&!S.done[l.id])||L.find(l=>l.m===m);
