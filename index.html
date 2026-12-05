@@ -178,35 +178,84 @@ if(typeof require==='undefined')setTimeout(useFallback);
 else{require.config({paths:{vs:'https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs'}});require(['vs/editor/editor.main'],bootMonaco,useFallback)}
 
 /* ============ WORKSPACE COMPONENT ============ */
+/* ============ WORKSPACE COMPONENT ============ */
+
 let live=[];
+
 const cleanup=()=>{live.forEach(x=>x.dispose&&x.dispose());live=[]};
+
 function ws(el,o){
-  const files=o.files.map(f=>({n:f.n,m:monaco.editor.createModel(f.c,'cpp')}));let a=0,hi=0;
-  el.className='ws';
-  el.innerHTML=`<div class="tabs"></div><div class="bar"><button class="b y" data-a=run>▶ Run</button><button class=b data-a=stop>■ Stop</button><button class=b data-a=reset>Reset</button><button class=b data-a=save>Save</button><button class=b data-a=clr>Clear output</button>${o.tests?'<button class="b p" data-a=check>Check Answer</button><button class=b data-a=hint>Hint</button>':''}${o.tpl?'<select data-a=tpl><option value="">Templates…</option>'+Object.keys(TPL).map(k=>`<option>${k}</option>`).join('')+'</select>':''}</div><div class=ed></div><div class=io><textarea class=in placeholder="Standard input (what cin reads)">${esc(o.stdin||'')}</textarea><pre class=out>Press Run to compile and execute your code on a real C++ compiler.</pre></div><div class=msgs style="padding:0 10px 10px"></div>`;
-  const ed=monaco.editor.create($('.ed',el),{model:files[0].m,theme:'cpplab',automaticLayout:true,minimap:{enabled:false},fontSize:14,tabSize:4,scrollBeyondLastLine:false,bracketPairColorization:{enabled:true},autoClosingBrackets:'always',formatOnType:true});
-  live.push(ed,...files.map(f=>f.m));
-  const out=$('.out',el),inp=$('.in',el),msg=$('.msgs',el);
-  const tabs=()=>{$('.tabs',el).innerHTML=files.map((f,i)=>`<span class="tab ${i==a?'on':''}" data-i=${i}>${esc(f.n)}</span>`).join('')+'<span class=tab data-i=new>＋ New tab</span>'};tabs();
-  $('.tabs',el).onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;
-    if(i==='new'){files.push({n:'file'+(files.length+1)+'.cpp',m:monaco.editor.createModel(BLANK,'cpp')});live.push(files.at(-1).m);a=files.length-1}else a=+i;ed.setModel(files[a].m);tabs()};
-  if(o.key)files[0].m.onDidChangeContent(()=>{S.code[o.key]=files[0].m.getValue();save()});
-  const show=(t,c)=>{out.textContent=t;out.className='out '+(c||'')};
-  const say=(t,c)=>{msg.innerHTML=t?`<div class="msg ${c}">${t}</div>`:''};
-  const fail=e=>show(e.name==='AbortError'?'Stopped.':'Could not reach the compiler service ('+e.message+').\nCheck your internet connection or change the service in Settings.','err');
-  async function run(){say('');show('Compiling…');try{const r=await compile(files[a].m.getValue(),inp.value);
-    if(r.compileErr)show('Compiler error:\n'+r.compileErr+'\nTip: fix the FIRST error first; the line number shows where the compiler got confused.','err');
-    else{show((r.out||'')+(r.err?'\n[stderr]\n'+r.err:'')+(r.out||r.err?'':'(no output)')+'\n\n[exited with code '+r.code+']',r.code===0?'ok':'err');log('Ran code')}}catch(e){fail(e)}}
-  async function check(){const src=files[0].m.getValue();if(o.need&&!o.need.test(src)){return say('Your program is missing something this exercise needs. '+o.hints[Math.min(hi++,o.hints.length-1)],'no')}
-    show('Checking against test cases…');
-    try{for(const t of o.tests){const r=await compile(src,t.in);if(r.compileErr){show('Compiler error:\n'+r.compileErr,'err');return say('It does not compile yet. Read the first error and the line it points to.','no')}
-      if(!t.re.test(r.out)){show(r.out||'(no output)');return say('Not quite. Test input <code>'+esc(t.in||'(none)')+'</code> did not give the expected result. Hint: '+esc(o.hints[Math.min(hi++,o.hints.length-1)]),'no')}}
-      show('All tests passed!','ok');say('✔ Correct! Exercise complete.','ok');o.onPass&&o.onPass()}catch(e){fail(e)}}
-  el.onclick=e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='SELECT')return;({run,check,
-    stop:()=>{ctrl&&ctrl.abort()},reset:()=>{files[a].m.setValue(o.files[a]?o.files[a].c:BLANK);say('')},clr:()=>show(''),
-    save:()=>{S.snips.unshift({n:files[a].n,c:files[a].m.getValue(),d:Date.now()});S.snips=S.snips.slice(0,30);save();say('Snippet saved.','ok')},
-    hint:()=>say('💡 '+esc(o.hints[Math.min(hi++,o.hints.length-1)]),'no')})[b.dataset.a]()};
-  const tp=$('[data-a=tpl]',el);if(tp)tp.onchange=()=>{if(TPL[tp.value])files[a].m.setValue(TPL[tp.value]);tp.value=''};
+
+const files=o.files.map(f=>({n:f.n,m:monaco.editor.createModel(f.c,'cpp')}));let a=0,hi=0;
+
+const lm=/^lesson_(.+)$/.exec(o.key||''),lid=lm?lm[1]:null,canSkip=!!(o.tests&&lid&&window.FC&&FC.nextOf(lid));
+
+el.className='ws';
+
+el.innerHTML=`<div class="tabs"></div><div class="bar"><button class="b y" data-a=run>▶ Run</button><button class=b data-a=stop>■ Stop</button><button class=b data-a=reset>Reset</button><button class=b data-a=save>Save</button><button class=b data-a=clr>Clear output</button>${o.tests?'<button class="b p" data-a=check>Check Answer</button><button class=b data-a=hint>Hint</button>':''}${canSkip?'<button class=b data-a=skip>Stuck? Next Lesson →</button>':''}${o.tpl?'<select data-a=tpl><option value="">Templates…</option>'+Object.keys(TPL).map(k=>`<option>${k}</option>`).join('')+'</select>':''}</div><div class=ed></div><div class=io><textarea class=in placeholder="Standard input (what cin reads)">${esc(o.stdin||'')}</textarea><pre class=out>Press Run to compile and execute your code on a real C++ compiler.</pre></div><div class=msgs style="padding:0 10px 10px"></div>`;
+
+const ed=monaco.editor.create($('.ed',el),{model:files[0].m,theme:'cpplab',automaticLayout:true,minimap:{enabled:false},fontSize:14,tabSize:4,scrollBeyondLastLine:false,bracketPairColorization:{enabled:true},autoClosingBrackets:'always',formatOnType:true});
+
+live.push(ed,...files.map(f=>f.m));
+
+const out=$('.out',el),inp=$('.in',el),msg=$('.msgs',el);
+
+const tabs=()=>{$('.tabs',el).innerHTML=files.map((f,i)=>`<span class="tab ${i==a?'on':''}" data-i=${i}>${esc(f.n)}</span>`).join('')+'<span class=tab data-i=new>＋ New tab</span>'};tabs();
+
+$('.tabs',el).onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;
+
+if(i==='new'){files.push({n:'file'+(files.length+1)+'.cpp',m:monaco.editor.createModel(BLANK,'cpp')});live.push(files.at(-1).m);a=files.length-1}else a=+i;ed.setModel(files[a].m);tabs()};
+
+if(o.key)files[0].m.onDidChangeContent(()=>{S.code[o.key]=files[0].m.getValue();save()});
+
+const show=(t,c)=>{out.textContent=t;out.className='out '+(c||'')};
+
+const say=(t,c)=>{msg.innerHTML=t?`<div class="msg ${c}">${t}</div>`:''};
+
+const fail=e=>show(e.name==='AbortError'?'Stopped.':'Could not reach the compiler service ('+e.message+').\nCheck your internet connection or change the service in Settings.','err');
+
+async function run(){say('');show('Compiling…');try{const r=await compile(files[a].m.getValue(),inp.value);
+
+if(r.compileErr)show('Compiler error:\n'+r.compileErr+'\nTip: fix the FIRST error first; the line number shows where the compiler got confused.','err');
+
+else{show((r.out||'')+(r.err?'\n[stderr]\n'+r.err:'')+(r.out||r.err?'':'(no output)')+'\n\n[exited with code '+r.code+']',r.code===0?'ok':'err');log('Ran code')}}catch(e){fail(e)}}
+
+/* hint: a failing test can carry its own hint; otherwise hints are handed out in order */
+const nextHint=t=>{if(t&&t.hint)return t.hint;const h=o.hints||[];return h.length?h[Math.min(hi++,h.length-1)]:''};
+
+/* one evaluation shared by Check Answer and Stuck? Next Lesson (see FCV.evaluate in UPDATE 4) */
+async function evalNow(){show('Checking against test cases…');say('');try{return await FCV.evaluate(files[0].m.getValue(),o,compile)}catch(e){fail(e);return null}}
+
+async function check(){const R=await evalNow();if(!R)return;
+
+if(R.compileErr){show('Compiler error:\n'+R.compileErr,'err');return say(FCV.explain(R,nextHint),'no')}
+
+if(!R.strict){const b=R.runs.find(x=>!x.ok);show(b?(b.out||'(no output)'):'The output is right, but a requirement of the exercise is missing.');return say(FCV.explain(R,nextHint),'no')}
+
+show('All tests passed!','ok');say('✔ Correct! Exercise complete.'+(R.fixed?' (Hidden characters were cleaned from your code.)':''),'ok');o.onPass&&o.onPass()}
+
+/* Stuck? Next Lesson: allowed only when the program is functionally correct (compiles, right values for every test).
+   Exact wording, capitalization, spacing and "must use X" requirements are NOT required for this. */
+async function skip(){const R=await evalNow();if(!R)return;
+
+if(R.strict){show('All tests passed!','ok');say('✔ Your solution is fully correct, so this lesson is marked <b>completed</b>, not skipped.','ok');return o.onPass&&o.onPass()}
+
+if(R.lenient){show('Your program runs and prints the right values.','ok');say('Your code works, so you can move on. This lesson will be marked <b>skipped</b> (not completed) and you can return to it any time. Moving on…','ok');return setTimeout(()=>FC.skip(lid),900)}
+
+if(R.compileErr)show('Compiler error:\n'+R.compileErr,'err');else{const b=R.runs.find(x=>!x.len);show(b?(b.out||'(no output)'):'')}
+
+say('<b>This exercise hasn’t been completed successfully yet, so it can’t be skipped.</b><br>'+FCV.explain(R,nextHint,true)+'<div class=row style="margin-top:8px"><button class=b data-a=hint>Show another hint</button><button class=b data-a=again>Try again</button></div>','no')}
+
+el.onclick=e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='SELECT')return;({run,check,skip,
+
+stop:()=>{ctrl&&ctrl.abort()},reset:()=>{files[a].m.setValue(o.files[a]?o.files[a].c:BLANK);say('')},clr:()=>show(''),again:()=>say(''),
+
+save:()=>{S.snips.unshift({n:files[a].n,c:files[a].m.getValue(),d:Date.now()});S.snips=S.snips.slice(0,30);save();say('Snippet saved.','ok')},
+
+hint:()=>{const h=nextHint(null);say(h?'💡 '+esc(h):'No hint is available for this exercise.','no')}})[b.dataset.a]()};
+
+const tp=$('[data-a=tpl]',el);if(tp)tp.onchange=()=>{if(TPL[tp.value])files[a].m.setValue(TPL[tp.value]);tp.value=''};
+
 }
 
 /* ============ VIEWS ============ */
