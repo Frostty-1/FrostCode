@@ -1268,4 +1268,120 @@ if(window.monaco&&monaco.editor&&monaco.editor.defineTheme&&!FT.th){FT.th=1;mona
 colors:{'editor.background':'#060911','editor.foreground':'#D1D5DB','editorLineNumber.foreground':'#4a5878','editor.lineHighlightBackground':'#0b1224'}})}
 o();document.title='FrostCode - Learn to code by building';const lg=document.querySelector('#side .logo');if(lg)lg.innerHTML=LOGO;FT.sync();FT.draw()}}
 /* ===== END UPDATE 7 ===== */
+/* ===== UPDATE 8 (FrostCode Part 2): safe JavaScript runner + JavaScript course ===== */
+S.js=S.js||{ex:{},qz:{},code:{}};
+/* ----- safe runner: console code runs in a Web Worker (no DOM, no site data, killed after 4s) ----- */
+const JFMT='const fmt=a=>a.map(x=>{if(typeof x==="string")return x;if(typeof x==="function")return String(x);if(x instanceof Error)return x.name+": "+x.message;try{return typeof x==="object"&&x!==null?JSON.stringify(x,(k,v)=>v===undefined?"undefined":typeof v==="function"?"[Function]":v):String(x)}catch(e){return String(x)}}).join(" ");';
+const JLS='const mem={};const ls={getItem:k=>k in mem?mem[k]:null,setItem:(k,v)=>{mem[k]=String(v)},removeItem:k=>{delete mem[k]},clear:()=>{for(const k in mem)delete mem[k]},key:i=>Object.keys(mem)[i]??null,get length(){return Object.keys(mem).length}};';
+const JAF='const AF=Object.getPrototypeOf(async function(){}).constructor;';
+const WSRC=JAF+JFMT+JLS+'let inp=[];const send=(k,t)=>postMessage({k:k,t:t});self.console={log:(...a)=>send("log",fmt(a)),info:(...a)=>send("log",fmt(a)),warn:(...a)=>send("warn",fmt(a)),error:(...a)=>send("err",fmt(a))};self.localStorage=ls;self.sessionStorage=ls;self.alert=m=>send("log","[alert] "+m);self.confirm=m=>{send("log","[confirm] "+m);return true};self.prompt=m=>{send("log","? "+(m||""));const v=inp.length?inp.shift():null;send("log","> "+(v===null?"(no input)":v));return v};self.onerror=m=>{send("err",String(m));return true};self.onunhandledrejection=e=>send("err","Unhandled promise rejection: "+(e.reason&&e.reason.message||e.reason));self.onmessage=async e=>{inp=e.data.input?String(e.data.input).split("\\n"):[];try{await new AF(e.data.code)()}catch(err){send("err",(err&&err.name?err.name+": ":"")+(err&&err.message||String(err)))}postMessage({k:"done"})};';
+function jsExec(code,input,cb,wait){let w,fin=false,t1,t2;
+try{w=new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})))}catch(e){cb({k:'err',t:'Could not start the safe code runner: '+e.message});cb({k:'end'});return()=>{}}
+const end=()=>{if(fin)return;fin=true;clearTimeout(t1);clearTimeout(t2);w.terminate();cb({k:'end'})};
+t1=setTimeout(()=>{cb({k:'err',t:'Stopped: your code ran for more than 4 seconds. Is there an infinite loop?'});end()},4000);
+w.onmessage=e=>{const m=e.data;if(m.k==='done'){clearTimeout(t1);t2=setTimeout(end,wait||700)}else if(!fin)cb(m)};
+w.onerror=e=>{cb({k:'err',t:String(e.message||'Runner error')});end()};
+w.postMessage({code,input});return end}
+const jsCollect=(code,input,wait)=>new Promise(r=>{const out=[],err=[];jsExec(code,input,m=>{if(m.k==='end')r({out:out.join('\n'),err:err.join('\n')});else if(m.k==='err')err.push(m.t);else out.push(m.t)},wait)});
+/* ----- DOM lessons run in a sandboxed iframe: scripts allowed, but no access to this site's data ----- */
+const LOOP=/while\s*\(\s*(true|1)\s*\)|for\s*\(\s*;\s*;\s*\)/;
+const DPRE=JAF+JFMT+JLS+'const send=(k,t,x)=>parent.postMessage({k:k,t:t,x:x},"*");console.log=console.info=(...a)=>send("log",fmt(a));console.warn=(...a)=>send("warn",fmt(a));console.error=(...a)=>send("err",fmt(a));window.onerror=(m,s,l)=>{send("err",String(m)+(l?" (line "+l+")":""));return true};window.addEventListener("unhandledrejection",e=>send("err","Unhandled promise rejection: "+(e.reason&&e.reason.message||e.reason)));window.alert=m=>send("log","[alert] "+m);window.confirm=m=>{send("log","[confirm] "+m);return true};window.prompt=m=>{send("log","[prompt] "+m);return null};async function run(code,tests){try{await new AF("localStorage","sessionStorage",code)(ls,ls)}catch(e){send("err",(e&&e.name?e.name+": ":"")+(e&&e.message||e))}setTimeout(async()=>{if(tests.length){const res=[];for(const t of tests){try{const r=await new AF(t)();res.push(r===true?{ok:true}:{ok:false,msg:typeof r==="string"?r:"Not quite yet."})}catch(e){res.push({ok:false,msg:"The check could not run: "+e.message})}}send("tests","",res)}send("done")},60)}';
+const domDoc=(html,css,js,tests)=>{const J=s=>JSON.stringify(s).replace(/</g,'\\u003c');
+return'<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;margin:12px;color:#111;background:#fff;line-height:1.4}'+String(css).replace(/<\/style/gi,'')+'</style></head><body>'+html+'<script>'+DPRE+'run('+J(js)+','+J(tests||[])+');<\/script></body></html>'};
+const JH=new Map();if(!window._jsm){window._jsm=1;addEventListener('message',e=>{const f=JH.get(e.source);if(f)f(e.data)})}
+function runDom(box,html,css,js,tests,cb){box.innerHTML='';const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.style.cssText='width:100%;height:240px;border:1px solid var(--bd);border-radius:6px;background:#fff';box.appendChild(f);JH.set(f.contentWindow,cb);f.srcdoc=domDoc(html,css,js,tests);return()=>{JH.delete(f.contentWindow);f.remove()}}
+
+/* ----- JavaScript editor workspace (reuses the site's editor, tabs and output styles) ----- */
+function jws(el,o){const files=o.files.map(f=>({n:f.n,c:f.c,m:monaco.editor.createModel(f.s!=null?f.s:f.c,f.l)}));let a=0,hi=0,stop=null,cnt=0;const dom=!!o.dom,T=o.tests||o.domTests;
+el.className='ws';
+el.innerHTML=`<div class=tabs></div><div class=bar><button class="b y" data-a=run>▶ Run</button><button class=b data-a=stop>■ Stop</button><button class=b data-a=reset>Reset</button><button class=b data-a=clr>Clear output</button>${T?'<button class="b p" data-a=check>Check Answer</button><button class=b data-a=hint>Hint</button>':''}</div><div class=ed></div>${dom?'<div style="padding:10px;border-top:1px solid var(--bd)"><div class=mu style="margin-bottom:6px">Preview</div><div class=pv></div></div>':''}<div class=io><textarea class=in placeholder="Input for prompt(): one answer per line">${esc(o.input||'')}</textarea><pre class=out>Press Run to execute your code.</pre></div><div class=msgs style="padding:0 10px 10px"></div>`;
+const ed=monaco.editor.create($('.ed',el),{model:files[0].m,theme:'cpplab',automaticLayout:true,minimap:{enabled:false},fontSize:14,tabSize:2,scrollBeyondLastLine:false});
+live.push(ed,...files.map(f=>f.m));
+const out=$('.out',el),inp=$('.in',el),msg=$('.msgs',el),pv=$('.pv',el),F=n=>files.find(f=>f.n===n).m.getValue();
+files.forEach(f=>f.m.onDidChangeContent&&f.m.onDidChangeContent(()=>{S.js.code[o.key+'/'+f.n]=f.m.getValue();save()}));
+const tabs=()=>{$('.tabs',el).innerHTML=files.length>1?files.map((f,i)=>`<span class="tab ${i==a?'on':''}" data-i=${i}>${f.n}</span>`).join(''):''};tabs();
+$('.tabs',el).onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;a=+i;ed.setModel(files[a].m);tabs()};
+const line=(t,k)=>{if(out.dataset.e!=='1'){out.textContent='';out.dataset.e='1'}const d=document.createElement('div');d.textContent=t;if(k==='err')d.style.color='#FF626B';if(k==='warn')d.style.color='#FFA657';out.appendChild(d);cnt++};
+const say=(t,c)=>{msg.innerHTML=t?`<div class="msg ${c}">${t}</div>`:''},hint=()=>o.hints[Math.min(hi++,o.hints.length-1)],stopAll=()=>{if(stop){stop();stop=null}},ok=()=>{say('✔ Correct! Exercise complete.','ok');o.onPass&&o.onPass()};
+const showMsg=m=>{if(m.k==='log'||m.k==='warn'||m.k==='err')line(m.t,m.k)};
+function run(){say('');stopAll();cnt=0;out.textContent='Running…';out.dataset.e='';
+if(dom){const js=F('script.js');if(LOOP.test(js)){line('Your script has a loop that never ends, so it was not run. Add a way to stop the loop.','err');return}stop=runDom(pv,F('index.html'),F('style.css'),js,[],showMsg);if(!cnt)out.textContent='(console output appears here)'}
+else stop=jsExec(F('script.js'),inp.value,m=>{if(m.k==='end'){stop=null;if(!cnt)out.textContent='(no output)'}else line(m.t,m.k)},o.wait)}
+async function check(){say('');stopAll();const js=F('script.js');
+if(o.need&&!o.need.test(js))return say('Your code is missing something this exercise needs. '+esc(o.needMsg||'')+' 💡 '+esc(hint()),'no');
+if(dom){if(LOOP.test(js))return say('Remove the endless loop first.','no');cnt=0;out.textContent='';out.dataset.e='1';
+stop=runDom(pv,F('index.html'),F('style.css'),js,o.domTests,m=>{showMsg(m);if(m.k==='tests'){const bad=m.x.filter(r=>!r.ok);if(bad.length)say('Not quite: '+esc(bad[0].msg)+' 💡 '+esc(hint()),'no');else ok()}})}
+else{out.textContent='Checking…';out.dataset.e='';for(const t of o.tests){const r=await jsCollect(js,t.in||'',o.wait);out.textContent=r.out||(r.err?'':'(no output)');out.dataset.e='1';
+if(r.err)return say('Your code has an error: <code>'+esc(r.err)+'</code> Read the message and check the line it mentions.','no');
+if(!t.re.test(r.out))return say(`Not quite. ${t.in?'With input <code>'+esc(t.in.replace(/\n/g,' / '))+'</code> your':'Your'} output was <code>${esc(r.out||'(nothing)')}</code> but it should ${esc(t.say||'match the exercise')}. 💡 ${esc(hint())}`,'no')}ok()}}
+el.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;({run,check,stop:stopAll,clr:()=>{out.textContent='';out.dataset.e='1'},hint:()=>say('💡 '+esc(hint()),'no'),
+reset:()=>{files.forEach((f,i)=>f.m.setValue(o.files[i].c));say('');out.textContent='Press Run to execute your code.';out.dataset.e=''}})[b.dataset.a]()}}
+
+/* ----- course data ----- */
+const JSC=[
+{n:1,t:'Introduction to JavaScript',tp:'What JavaScript is, what it is used for, running JavaScript, console.log(), comments, basic syntax'},
+{n:2,t:'Variables and Data Types',tp:'let, const and var, strings, numbers, booleans, undefined and null, changing values'},
+{n:3,t:'Operators and User Input',tp:'arithmetic, comparison, logical and assignment operators, getting input, converting types'},
+{n:4,t:'Conditional Statements',tp:'if, else, else if, nested conditions, switch, boolean expressions'},
+{n:5,t:'Loops',tp:'for, while, do...while, nested loops, break and continue'},
+{n:6,t:'Functions',tp:'creating functions, parameters, arguments, return values, arrow functions, scope'},
+{n:7,t:'Arrays and Objects',tp:'arrays, accessing and changing elements, array methods, objects, properties and methods'},
+{n:8,t:'DOM Manipulation',tp:'the DOM, selecting elements, changing text and styles, click events, event listeners, creating and removing elements'},
+{n:9,t:'Advanced JavaScript',tp:'string and array methods, callbacks, map/filter/reduce, JSON, local storage, try/catch'},
+{n:10,t:'Asynchronous JavaScript and Projects',tp:'promises, async/await, fetch, working with data, API requests, beginner projects'}];
+const addJS=(n,c)=>Object.assign(JSC.find(x=>x.n===n),c);
+addJS(1,{
+sections:[
+{h:'What is JavaScript?',p:'JavaScript is the programming language of the web. It runs inside your browser and makes pages interactive: menus that open, forms that check your input, games, animations and live data. It is separate from Java, despite the similar name.'},
+{h:'What is JavaScript used for?',p:'Websites and web apps (the most common use), servers and tools (using Node.js), mobile and desktop apps, and browser games. Learning JavaScript lets you build things people can use right away, with nothing to install.'},
+{h:'Running JavaScript',p:'JavaScript can run in a web page, in the browser developer console, or in Node.js. On FrostCode every example and exercise runs in a safe runner built into this page. Press Run example below to try it.',code:'console.log("Hello, FrostCode!");',why:'console.log() prints a message to the console, which is the output area you see under the code.'},
+{h:'console.log()',p:'console.log() is how you look inside your program. Put text in quotes, or write numbers and calculations, and separate several values with commas. Each call prints one line.',code:'console.log("Hello");\nconsole.log(42);\nconsole.log("Sum:", 2 + 3);',why:'The first line prints the text Hello. The second prints the number 42. The third prints Sum: followed by the result of 2 + 3, which is 5.'},
+{h:'Comments',p:'Comments are notes for humans. JavaScript ignores them. Use // for a one-line comment and /* ... */ for a comment that spans several lines.',code:'// This is a single-line comment\nconsole.log("Comments are ignored"); // this one is at the end of a line\n/* This comment\n   uses several lines */',why:'Only the console.log line does anything. Both kinds of comment are skipped when the program runs.'},
+{h:'Basic syntax',p:'A program is a list of statements. Statements usually end with a semicolon. JavaScript is case-sensitive, so name and Name are different. Text goes inside quotes, and parentheses () follow every function call.',code:'let name = "Sam";\nconsole.log(name);\nconsole.log("name is not the same as Name");',why:'let creates a variable called name that holds the text Sam (you will learn more in Chapter 2). The second line prints what is stored in it.'}],
+mistakes:[
+{bad:'console.log("Hello);',fix:'console.log("Hello");',why:'Every opening quote needs a matching closing quote, or you get a SyntaxError.'},
+{bad:'Console.log("Hi");',fix:'console.log("Hi");',why:'JavaScript is case-sensitive. console starts with a lowercase c.'},
+{bad:'console.log "Hi";',fix:'console.log("Hi");',why:'Function calls need parentheses around what you want to print.'}],
+checks:[
+{q:'Which line prints Hi to the console?',o:['print("Hi")','console.log("Hi")','echo "Hi"','Console.Log("Hi")'],a:1,why:'console.log() is the JavaScript way to print, and it must be lowercase.'},
+{q:'What starts a one-line comment?',o:['#','//','<!--','**'],a:1,why:'// starts a one-line comment. # is used in other languages.'},
+{q:'Are console.log and Console.log the same?',o:['Yes','No, JavaScript is case-sensitive'],a:1,why:'Capital letters matter. Console.log causes a ReferenceError.'}],
+ex:[
+{t:'Say hello',task:'Use <code>console.log()</code> to print exactly: <b>Hello, World!</b>',js:'// Write your code below\n',tests:[{re:/^Hello, World!$/m,say:'print exactly Hello, World!'}],hints:['Put the text inside quotes: console.log("...");','Check the capital letters and the comma and exclamation mark.']},
+{t:'Two lines',task:'Print two lines: first <b>JavaScript</b>, then <b>is fun</b>. Use two separate console.log calls.',js:'// Print two lines\n',tests:[{re:/^JavaScript\nis fun$/,say:'be two lines: JavaScript and then is fun'}],hints:['Each console.log prints one line.','Write one console.log for each line.']},
+{t:'Comment and calculate',task:'Write a comment that starts with <code>//</code>, then print the result of <b>6 * 7</b>. Let JavaScript do the multiplication.',js:'',need:/\/\//,needMsg:'Add a comment that starts with //.',tests:[{re:/^42$/m,say:'print 42'}],hints:['Comment: // multiply two numbers','console.log(6 * 7);']},
+{t:'Print several values',task:'Use <b>one</b> console.log with a comma to print <b>Total: 12</b>, where 12 is calculated from <code>7 + 5</code>.',js:'',need:/7\s*\+\s*5/,needMsg:'Calculate 7 + 5 inside your console.log.',tests:[{re:/^Total: 12$/m,say:'print Total: 12'}],hints:['console.log("Total:", ...);','Put 7 + 5 after the comma.']},
+{t:'Fix the mistakes',task:'This program has 2 mistakes. Fix them so it prints two lines: <b>Hello, Frost!</b> and <b>Done</b>.',js:'Console.log("Hello, Frost!");\nconsole.log("Done);\n',tests:[{re:/^Hello, Frost!\nDone$/,say:'print Hello, Frost! then Done'}],hints:['One word has the wrong capital letter.','One string is missing its closing quote.']}]});
+
+/* ----- progress helpers (separate from C++) ----- */
+const jsDone=c=>c.ex?c.ex.filter((_,k)=>S.js.ex[c.n+'_'+k]).length:0,jsComplete=c=>!!c.ex&&jsDone(c)===c.ex.length,jsNext=()=>JSC.find(c=>c.ex&&!jsComplete(c));
+const jsCard=()=>{const n=JSC.filter(jsComplete).length,ex=JSC.reduce((a,c)=>a+jsDone(c),0),nx=jsNext();
+return`<div class=card><div class=row style="justify-content:space-between"><b>JavaScript course progress</b><span class=mu>${n}/10 chapters · ${ex} exercises done</span></div>${bar(n*10)}<div class=row style="margin-top:10px"><a class="b y" href="#${nx?'jsch/'+nx.n:'js'}">${ex?'Continue JavaScript':'Start JavaScript'}</a></div></div>`};
+/* ----- views ----- */
+V.js=()=>{const n=JSC.filter(jsComplete).length,nx=jsNext();
+return`<h1>JavaScript Course</h1><p class=mu>Ten chapters, from your first console.log to working with APIs. Progress is tracked separately from the C++ course.</p>${jsCard()}`+JSC.map(c=>{const has=!!c.sections,d=jsDone(c);
+return`<div class=card style="${has?'':'opacity:.55'}"><div class=row style="justify-content:space-between"><div><h2>${jsComplete(c)?'✅ ':''}Chapter ${c.n}: ${esc(c.t)}</h2><span class=mu>${esc(c.tp)}</span></div>${has?`<a class="b ${jsComplete(c)?'':'y'}" href="#jsch/${c.n}">${jsComplete(c)?'Revisit':d?'Continue':'Start'}</a>`:'<span class=tag>Coming in a later part</span>'}</div>${has?`<div class=mu style="margin-top:6px">${d}/${c.ex.length} exercises completed</div>`:''}</div>`}).join('')};
+V.jsch=id=>{const c=JSC.find(x=>x.n===+id),back='<p class=mu><a href="#js" style="color:var(--p)">← JavaScript Course</a></p>';
+if(!c)return'<h1>Not found</h1><a class=b href="#js">Back</a>';if(!c.sections)return`${back}<h1>Chapter ${c.n}: ${esc(c.t)}</h1><div class=card>This chapter is not available yet.</div>`;
+return`${back}<h1>Chapter ${c.n}: ${esc(c.t)}</h1><p class=mu>${esc(c.tp)}</p>`+c.sections.map((s,i)=>`<div class=card><h2>${esc(s.h)}</h2><p>${esc(s.p)}</p>${s.code?`<pre class=code>${esc(s.code)}</pre><button class="b y" data-run="${c.n}_${i}">▶ Run example</button><div id="p_${c.n}_${i}" style="margin-top:8px"></div><pre class=out id="o_${c.n}_${i}" style="display:none;margin-top:8px;border-radius:6px"></pre>${s.why?`<h3>What this code does</h3><p>${esc(s.why)}</p>`:''}`:''}</div>`).join('')
++`<div class=card><h2>Common mistakes</h2>${c.mistakes.map(m=>`<div class=two style="margin-bottom:6px"><div><b>❌ Wrong</b><pre class=code>${esc(m.bad)}</pre></div><div><b>✔ Fixed</b><pre class=code>${esc(m.fix)}</pre></div></div><p class=mu>${esc(m.why)}</p>`).join('')}</div>`
++`<div class=card><h2>Knowledge check</h2>${c.checks.map((q,i)=>`<div style="margin:14px 0"><b>${i+1}. ${esc(q.q)}</b><div class=row style="margin-top:6px">${q.o.map((o,k)=>`<button class=b data-q="${c.n}_${i}_${k}">${esc(o)}</button>`).join('')}</div><div id="qf_${c.n}_${i}" style="margin-top:6px">${S.js.qz[c.n+'_'+i]?'<span style="color:#53D8A0">✔ Answered correctly</span>':''}</div></div>`).join('')}</div>`
++`<div class=card><h2>Coding exercises</h2>${c.ex.map((e,k)=>`<div class=lesson><span>${S.js.ex[c.n+'_'+k]?'✅':'⬜'} ${k+1}. ${esc(e.t)}</span><a class="b ${S.js.ex[c.n+'_'+k]?'':'y'}" href="#jsex/${c.n}_${k}">${S.js.ex[c.n+'_'+k]?'Revisit':'Open'}</a></div>`).join('')}</div>`};
+V.jsex=id=>{const[n,k]=String(id).split('_').map(Number),c=JSC.find(x=>x.n===n),e=c&&c.ex&&c.ex[k];if(!e)return'<h1>Not found</h1><a class=b href="#js">Back</a>';const nx=c.ex[k+1];
+return`<p class=mu><a href="#jsch/${n}" style="color:var(--p)">← Chapter ${n}: ${esc(c.t)}</a></p><h1>${esc(e.t)}</h1><div class=two><div class=card><span class=tag>Chapter ${n}</span><span class=tag>Exercise ${k+1}/${c.ex.length}</span><h3>Task</h3>${e.task}${S.js.ex[id]?'<div class="msg ok">✔ Completed</div>':''}<div class=row style="margin-top:12px">${nx?`<a class=b href="#jsex/${n}_${k+1}">Next exercise →</a>`:`<a class=b href="#jsch/${n}">Back to chapter</a>`}</div></div><div id=w></div></div>`};
+{const od=V.dash;V.dash=(...a)=>String(od(...a)).replace('Overall progress','C++ course progress').replace('<div class=grid>',jsCard()+'<div class=grid>')}
+{const ol=V.learn;V.learn=(...a)=>String(ol(...a)).replace('<h1>Learn C++</h1>','<h1>C++ Course</h1>')}
+{const nv=NAV.find(x=>x[0]==='learn');if(nv)nv[1]='C++ Course';NAV.splice(NAV.findIndex(x=>x[0]==='learn')+1,0,['js','JavaScript Course'])}
+{const o=mount;mount=function(){o();const[r,id]=(location.hash.slice(1)||'dash').split('/');
+if(r==='js'||r==='jsch'||r==='jsex'){const a=$('#side a[href="#js"]');if(a)a.classList.add('on')}
+if(r==='jsch'){document.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>{const[n,i]=b.dataset.run.split('_').map(Number),s=JSC.find(x=>x.n===n).sections[i],o2=document.getElementById('o_'+n+'_'+i),p=document.getElementById('p_'+n+'_'+i);o2.style.display='block';o2.textContent='';let c=0;
+const add=(t,k)=>{const d=document.createElement('div');d.textContent=t;if(k==='err')d.style.color='#FF626B';if(k==='warn')d.style.color='#FFA657';o2.appendChild(d);c++};
+if(s.html!==undefined){if(LOOP.test(s.code)){add('Blocked: endless loop','err');return}runDom(p,s.html,s.css||'',s.code,[],m=>{if(m.k==='log'||m.k==='warn'||m.k==='err')add(m.t,m.k)})}
+else jsExec(s.code,s.input||'',m=>{if(m.k==='end'){if(!c)o2.textContent='(no output)'}else add(m.t,m.k)},s.wait)});
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const[n,i,k]=b.dataset.q.split('_').map(Number),q=JSC.find(x=>x.n===n).checks[i],f=document.getElementById('qf_'+n+'_'+i),good=k===q.a;
+f.innerHTML=good?`<span style="color:#53D8A0">✔ Correct! ${esc(q.why)}</span>`:'<span style="color:#FFA657">Not quite. Read the section again and try another answer.</span>';if(good&&!S.js.qz[n+'_'+i]){S.js.qz[n+'_'+i]=1;save()}})}
+if(r==='jsex'){const[n,k]=String(id).split('_').map(Number),e=JSC.find(x=>x.n===n).ex[k],key='j'+id,dom=e.html!==undefined,sv=f=>S.js.code[key+'/'+f];
+const files=dom?[{n:'script.js',l:'javascript',c:e.js,s:sv('script.js')},{n:'index.html',l:'html',c:e.html,s:sv('index.html')},{n:'style.css',l:'css',c:e.css||'',s:sv('style.css')}]:[{n:'script.js',l:'javascript',c:e.js,s:sv('script.js')}];
+jws($('#w'),{key,files,dom,tests:e.tests,domTests:e.domTests,need:e.need,needMsg:e.needMsg,hints:e.hints,wait:e.wait,input:e.input,onPass:()=>{if(!S.js.ex[id]){S.js.ex[id]=Date.now();save()}}})}}}
+/* ===== END UPDATE 8 ===== */
 </script></body></html>
