@@ -1433,4 +1433,184 @@ if(r==='jsex'){const[n,k]=String(id).split('_').map(Number),e=JSC.find(x=>x.n===
 const files=dom?[{n:'script.js',l:'javascript',c:e.js,s:sv('script.js')},{n:'index.html',l:'html',c:e.html,s:sv('index.html')},{n:'style.css',l:'css',c:e.css||'',s:sv('style.css')}]:[{n:'script.js',l:'javascript',c:e.js,s:sv('script.js')}];
 jws($('#w'),{key,files,dom,tests:e.tests,domTests:e.domTests,need:e.need,needMsg:e.needMsg,hints:e.hints,wait:e.wait,input:e.input,onPass:()=>{if(!S.js.ex[id]){S.js.ex[id]=Date.now();save()}}})}}}
 /* ===== END UPDATE 8 ===== */
+/* ===== UPDATE 4: fair answer validation + "Stuck? Next Lesson" (skipped-lesson tracking) ===== */
+
+const FCV=(()=>{
+const E=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const ZW=/[\u200B-\u200D\u2060\uFEFF]/,SP=/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/,DASH=/[\u2010-\u2015\u2212]/;
+const Q2={'\u201C':1,'\u201D':1,'\u201E':1,'\u201F':1},Q1={'\u2018':1,'\u2019':1,'\u201B':1};
+
+/* 1. Input cleanup: pasted curly quotes, non-breaking spaces, zero-width chars, unicode dashes */
+function normSource(src){
+ let o='',fixed=0,st='code',curly=false;src=String(src||'');
+ for(let i=0;i<src.length;i++){
+  let c=src[i];const n=src[i+1];
+  if(c==='\r'){if(n==='\n')i++;o+='\n';if(st==='line')st='code';continue}
+  if(ZW.test(c)){fixed++;continue}
+  if(c==='\u2028'||c==='\u2029'){fixed++;c='\n'}
+  if(st==='code'){
+   const orig=c;
+   if(SP.test(c)){fixed++;c=' '}else if(DASH.test(c)){fixed++;c='-'}
+   else if(Q2[c]){fixed++;c='"'}else if(Q1[c]){fixed++;c="'"}
+   if(c==='"'){st='str';curly=!!Q2[orig]}
+   else if(c==="'"){st='chr';curly=!!Q1[orig]}
+   else if(c==='/'&&n==='/')st='line';
+   else if(c==='/'&&n==='*'){o+='/*';i++;st='block';continue}
+   o+=c;continue}
+  if(st==='str'||st==='chr'){
+   const q=st==='str'?'"':"'",Q=st==='str'?Q2:Q1;
+   if(c==='\\'){o+=c+(n||'');i++;continue}
+   if(c===q||(curly&&Q[c])){if(c!==q)fixed++;o+=q;st='code';continue}
+   o+=c;continue}
+  if(st==='line'){if(c==='\n')st='code';o+=c;continue}
+  if(c==='*'&&n==='/'){o+='*/';i++;st='code';continue}
+  o+=c}
+ return{text:o,fixed};
+}
+const normStdin=s=>String(s||'').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g,' ').replace(/\r\n?/g,'\n');
+const normOut=s=>normStdin(s).replace(/[ \t]+$/gm,'').replace(/\s+$/,'');
+
+/* 2. Output matching: whitespace-tolerant, prompt-tolerant, numbers not matched as prefixes */
+function relax(re){
+ const s=re.source,W=c=>/\w/.test(c||'');let o='';
+ for(let i=0;i<s.length;i++){
+  const c=s[i];
+  if(c==='\\'){o+=c+(s[i+1]||'');i++;continue}
+  if(c==='['){let j=i+1;while(j<s.length&&s[j]!==']'){if(s[j]==='\\')j++;j++}o+=s.slice(i,j+1);i=j;continue}
+  if(c==='^'&&i===0){o+='(?:^|[:?>]\\s*)';continue}
+  if(c===' '){o+=W(s[i-1])&&W(s[i+1])?'\\s+':'\\s*';continue}
+  if((c==='='||c===':')&&W(s[i-1])){o+='\\s*'+c+'\\s*';continue}
+  o+=c}
+ if(/\d$/.test(s)&&!/\\\d$/.test(s))o+='(?!\\d|\\.\\d)';
+ try{return new RegExp(o,re.flags)}catch{return re}
+}
+function pretty(re){
+ const s=re.source.replace(/\\s[+*]/g,' ').replace(/^\^/,'').replace(/\$$/,'').replace(/\\n/g,' \u21B5 ').replace(/\\([.!\-\/()])/g,'$1');
+ return /[\\\[\]{}|*+?^$]/.test(s)?null:s.trim().replace(/ +/g,' ')}
+const describe=re=>{const p=pretty(re);return p===null?re.source:p};
+const sq=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const litOf=re=>{const p=pretty(re);return p===null?null:sq(p)};
+
+/* 3. Evaluation. strict = output + concept requirements; lenient = right values only (used by skip) */
+/* true if function `name` calls itself inside its own body (brace-matched; the call in main() does not count) */
+function callsItself(src,name){
+ const def=new RegExp('\\b'+name+'\\s*\\([^()]*\\)\\s*(?:const\\s*)?\\{','g');let m;
+ while((m=def.exec(src))){let d=1,i=def.lastIndex;while(i<src.length&&d){if(src[i]==='{')d++;else if(src[i]==='}')d--;i++}
+  if(new RegExp('\\b'+name+'\\s*\\(').test(src.slice(def.lastIndex,i)))return true}
+ return false}
+const needList=n=>!n?[]:Array.isArray(n)?n:[{re:n,msg:'Your program is missing something this exercise needs.'}];
+async function evaluate(src,o,compile){
+ const n=normSource(src),R={fixed:n.fixed,compileErr:null,problems:[],runs:[],strict:false,lenient:false},cache={};
+ for(const q of needList(o.need)){const has=q.fn?q.fn(n.text):q.re.test(n.text);if(q.not?has:!has)R.problems.push(q.msg)}
+ for(const t of o.tests||[]){
+  const k=t.in||'';if(!(k in cache))cache[k]=await compile(n.text,k);
+  const r=cache[k];if(r.compileErr){R.compileErr=r.compileErr;return R}
+  const out=normOut(r.out),ok=relax(t.re).test(out),lit=litOf(t.re);
+  R.runs.push({t,out,ok,len:ok||(lit!==null&&lit!==''&&sq(out).includes(lit)),code:r.code,err:r.err||''})}
+ R.strict=!R.problems.length&&R.runs.every(x=>x.ok);
+ R.lenient=R.runs.length>0&&R.runs.every(x=>x.len);
+ return R}
+
+/* 4. Specific feedback */
+const clip=s=>s.length>300?s.slice(0,300)+'\u2026':s;
+function explain(R,hint,lenient){
+ const h=[],good=lenient?'len':'ok';
+ if(R.fixed)h.push(`<div class=mu>Heads-up: ${R.fixed} hidden or look-alike character(s) in your code (curly quotes, non-breaking spaces, zero-width characters) were converted to plain ones before running.</div>`);
+ if(R.compileErr){const l=R.compileErr.split('\n').find(x=>/error/i.test(x))||R.compileErr.split('\n')[0];
+  h.push('<b>Your code did not compile.</b> Fix the first error first: <code>'+E(clip(l))+'</code>');return h.join('<br>')}
+ const bad=R.runs.filter(x=>!x[good]),done=R.runs.length-bad.length;
+ if(bad.length){const x=bad[0],t=x.t,why=[];
+  h.push(`<b>${done} of ${R.runs.length} tests passed.</b> Input <code>${E(t.in||'(none)')}</code> did not give the expected output.`);
+  h.push(`Expected: <code>${E(describe(t.re))}</code><br>Your program printed: <code>${E(clip(x.out)||'(nothing)')}</code>`);
+  const d=(t.diag||[]).find(d=>d.re.test(x.out));
+  if(d)why.push(d.msg);
+  if(t.msg)why.push(t.msg);
+  if(!x.out)why.push('Your program printed nothing. Did you forget a cout line, or does it need input in the stdin box?');
+  else if(x.len&&!x.ok)why.push('The values are right, but the text is not in the format the exercise asks for (check spelling, capitalization and punctuation).');
+  if(!why.length&&x.code)why.push('Your program exited with code '+x.code+', so it may have crashed.');
+  if(!why.length)why.push('Run your program with this input in the stdin box and compare it with the expected output.');
+  h.push(why.map(E).join('<br>'))}
+ else h.push('<b>Your output is correct.</b>');
+ if(!lenient)R.problems.forEach(p=>h.push(E(p)));
+ const hh=hint&&hint(bad.length?bad[0].t:null);if(hh)h.push('\uD83D\uDCA1 Hint: '+E(hh));
+ return h.join('<br>')}
+
+/* 5. Progress: completed (S.done) and skipped (S.skip) are separate */
+const isSkipped=(S,id)=>!!(S.skip&&S.skip[id]&&!S.done[id]);
+function skipLesson(S,id,now){if(S.done[id])return false;(S.skip=S.skip||{})[id]={d:now||Date.now()};return true}
+function cleanSkips(S){let c=0;for(const k of Object.keys(S.skip||{}))if(S.done[k]){delete S.skip[k];c++}return c}
+const counts=(S,L)=>({done:L.filter(l=>S.done[l.id]).length,skipped:L.filter(l=>isSkipped(S,l.id)).length,total:L.length});
+const unlockedAt=(S,L,i)=>i===0||!!(S.done[L[i-1].id]||(S.skip&&S.skip[L[i-1].id]));
+function currentIndex(S,L){
+ const i=L.findIndex(l=>!S.done[l.id]&&!(S.skip&&S.skip[l.id]));if(i>=0)return i;
+ const j=L.findIndex(l=>isSkipped(S,l.id));return j>=0?j:L.length-1}
+
+/* 6. Duplicate lesson ids (addLessons gives index 0 in UPDATE 1 and UPDATE 2 for modules 8-13) */
+function dedupeIds(L){
+ const used=new Set(),ren=[];
+ L.forEach(l=>{if(used.has(l.id)){const old=l.id;let k=0,nid;
+  do{nid='m'+l.m+'_'+k++}while(used.has(nid)||L.some(x=>x!==l&&x.id===nid));
+  l.id=nid;ren.push([old,nid,l.t])}used.add(l.id)});
+ return ren}
+
+/* 7. Per-exercise corrections */
+function applyFixes(L,PR){
+ const set=(t,f)=>{const l=L.find(x=>x.t===t);if(l)f(l);return!!l};
+ const FR='Print one line per frame inside the loop, like "frame 1: x=2" up to "frame 5: x=10" (add speed to x first, then print).';
+ set('Variables, cout and cin',l=>{l.need=null});
+ set('If statements and loops',l=>{l.need=null});
+ set('Functions',l=>{l.need=[{re:/\badd\s*\(/,msg:'Define a function named add(a, b) and call it.'}]});
+ set('Pointers and references',l=>{l.need=[{re:/&/,msg:'Use & in the function parameters (int &a, int &b) so swapValues changes the originals.'}]});
+ set('Game loops and movement',l=>{
+  l.task='Simulate a game loop: x starts at 0. Run 5 frames; each frame add speed (2) to x and print one line like <code>frame 1: x=2</code> (frames 1 to 5). After the loop print <code>final x=10</code>.';
+  l.tests=[{in:'',re:/frame 1: x=2/,msg:FR},{in:'',re:/frame 5: x=10/,msg:FR},{in:'',re:/final x=10/,msg:'After the loop, print final x=10.'}];
+  l.hints=['Loop with for (int i = 1; i <= 5; i++) so the frame numbers run 1 to 5.','Inside the loop: x += speed; then print a line: cout << "frame " << i << ": x=" << x << endl;','After the loop print: cout << "final x=" << x << endl;']});
+ set('Overloading, references and recursion',l=>{l.need=[{re:/countdown\s*\(/,msg:'Write a function named countdown and call it.'}]});
+ set('Saving and loading with fstream',l=>{l.need=[{re:/ofstream[\s\S]*ifstream|\bfstream\b/,msg:'Use an ofstream to write and an ifstream (or one fstream) to read.'}]});
+ set('Inheritance and polymorphism',l=>{l.need=[{re:/\bvirtual\b/,msg:'Mark Character::attack() as virtual.'},{re:/:\s*(?:public\s+)?Character\b/,msg:'Make Warrior and Mage inherit from Character (class Warrior : public Character).'}]});
+ set('Find and fix the bugs',l=>{l.tests[0].diag=[{re:/^3\s*$/m,msg:'7 / 2 printed 3: both numbers are ints, so the .5 is thrown away. Convert one of them to double.'}]});
+ set('Search and sort by hand',l=>{l.need=[{re:/\b(?:for|while)\b[\s\S]*\b(?:for|while)\b/,msg:'Use nested loops (a loop inside a loop) for bubble sort.'},{re:/\bsort\s*\(\s*[\w.]*begin\s*\(/,not:true,msg:'This exercise asks for your OWN bubble sort, so std::sort is not allowed here.'}]});
+ set('Overloading, defaults and recursion',l=>{
+  l.need=[{fn:src=>callsItself(src,'factorial'),msg:'The exercise asks for a recursive factorial: factorial must call itself.'}];
+  l.tests.push({in:'10',re:/^3628800/m})});
+ set('Inheritance and virtual functions',l=>{l.need=[{re:/(?:class|struct)\s+Dog\s*:\s*(?:public\s+)?Animal\b/,msg:'Declare Dog so it inherits from Animal: class Dog : public Animal { ... };'}]});
+ set('Dynamic memory and smart pointers',l=>{l.need=[{re:/\b(?:unique_ptr|make_unique)\b/,msg:'Use a unique_ptr (for example auto p = make_unique<int>(42);).'}]});
+ set('Lambdas, templates and the STL',l=>{l.need=[{re:/\bsort\s*\(/,msg:'Use std::sort.'},{re:/\[[^\]\n]*\]\s*\(/,msg:'Use a lambda as the comparison, for example [](int a, int b) { return a > b; }.'}]});
+ set('Velocity, gravity and collisions',l=>{l.tests[0].diag=[{re:/5\.50/,msg:'You got 5.50: that happens when position is updated BEFORE velocity. Update velocity first (v += g * dt), then position (y += v * dt).'}]});
+ set('Putting it all together',l=>{l.need=[{re:/\b(?:for|while|accumulate)\b/,msg:'Add the quantities up with a loop (or accumulate) rather than typing the total.'}]});
+ (PR||[]).forEach(p=>{if(p.id==='s24b')p.need=/:\s*(?:public\s+)?Shape\b/});
+}
+
+return{callsItself,normSource,normStdin,normOut,relax,describe,litOf,evaluate,explain,needList,isSkipped,skipLesson,cleanSkips,counts,unlockedAt,currentIndex,dedupeIds,applyFixes};
+})();
+
+/* a) ids first, then exercise corrections */
+FCV.dedupeIds(L);FCV.applyFixes(L,PR);S.skip=S.skip||{};save();
+
+/* b) every compile (Run and Check) gets cleaned input */
+{const oc=compile;compile=(src,stdin)=>oc(FCV.normSource(src).text,FCV.normStdin(stdin))}
+
+/* c) skipping: called by the "Stuck? Next Lesson →" button after its functional check passes */
+window.FC={nextOf(id){const i=L.findIndex(l=>l.id===id);return i>=0&&i<L.length-1?L[i+1]:null},
+ skip(id){const l=L.find(x=>x.id===id),nx=FC.nextOf(id);if(!l||!nx)return;
+  if(FCV.skipLesson(S,id)){log('Skipped: '+l.t);save()}location.hash='#lesson/'+nx.id}};
+
+/* d) views: skipped lessons shown separately; completion numbers still come only from S.done */
+const skCard=()=>{const k=L.filter(l=>FCV.isSkipped(S,l.id));
+ return k.length?`<div class=card><h2>Skipped lessons</h2><p class=mu>Skipped lessons are not counted as completed. Come back to them any time.</p>${k.map(l=>`<div class=lesson><span>\u23ED ${l.t}</span><a class=b href="#lesson/${l.id}">Return to lesson</a></div>`).join('')}</div>`:''};
+{const ol=V.learn;V.learn=a=>{let h=ol(a).split('pass the previous exercise.').join('pass (or skip) the previous exercise.');
+ L.forEach(l=>{if(!FCV.isSkipped(S,l.id))return;
+  h=h.split('\u25B6\uFE0F '+l.t).join('\u23ED '+l.t+' <span class=tag>Skipped</span>')
+   .split(`<a class="b y" href="#lesson/${l.id}">Start</a>`).join(`<a class=b href="#lesson/${l.id}">Return to lesson</a>`)});return h}}
+{const od=V.dash;V.dash=a=>od(a)+skCard()}
+{const op=V.progress;V.progress=a=>{const c=FCV.counts(S,L);
+ return op(a)+`<div class=card><h2>Lessons: completed vs skipped</h2>Completed: ${c.done}/${c.total} \u00B7 Skipped: ${c.skipped}<br><span class=mu>Only completed lessons count toward progress percentages.</span></div>`+skCard()}}
+
+/* e) lesson page: banner for a skipped lesson; drop skip markers once a lesson is really completed */
+{const om=mount;mount=function(){if(FCV.cleanSkips(S))save();om();
+ const[r,id]=(location.hash.slice(1)||'dash').split('/');
+ if(r==='lesson'&&FCV.isSkipped(S,id)){const nx=$('#nx'),n=FC.nextOf(id);
+  if(nx)nx.innerHTML='<div class="msg no">\u23ED You skipped this lesson. It is not counted as completed. Press Check Answer whenever you want to finish it.</div>'+(n?`<p><a class=b href="#lesson/${n.id}">Next lesson \u2192</a></p>`:'')}}}
+
+/* ===== END UPDATE 4 ===== */
 </script></body></html>
