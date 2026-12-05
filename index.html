@@ -263,7 +263,7 @@ const NAV=[['dash','Dashboard'],['learn','Learn C++'],['play','Coding Playground
 const doneN=()=>L.filter(l=>S.done[l.id]).length,projN=()=>PROJ.filter(p=>S.proj[p.id]).length;
 const cur=()=>{const i=L.findIndex(l=>!S.done[l.id]);return i<0?L.length-1:i};
 const bar=p=>`<div class=bar0><i style="width:${p}%"></i></div>`;
-const unlocked=i=>i===0||S.done[L[i-1].id];
+const unlocked=i=>FCV.unlockedAt(S,L,i);
 const V={
 dash(){const n=doneN(),p=Math.round(n/L.length*100),c=L[cur()];return`<h1>Welcome${S.name?', '+esc(S.name):' to CppLab'} 👋</h1><p class=mu>Learn concepts. Write code. Break things. Fix them. Build something.</p>
 <div class=card><div class=row style="justify-content:space-between"><b>Overall progress</b><span class=mu>${p}%</span></div>${bar(p)}<p class=mu style="margin:12px 0 4px">Current module</p><h2>Module ${cur()+1}: ${MODS[cur()]}</h2>
